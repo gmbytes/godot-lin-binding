@@ -1,13 +1,52 @@
+//! 所有原生调用都在 Godot 主线程执行。只缓存类型和 MethodBind，场景对象始终按实例 ID 重新获取。
 @file:When(BuildTarget.ARCH != .Wasm32)
 @file:NoGC
-// 按实例 ID 查找并校验对象，避免跨帧缓存场景指针。
 @file:Unsafe
 import std.ffi
 
+fun CacheType(kind: I32, name: *ffi.CChar) {
+    let tag = F_classdb_get_class_tag()
+    NewName(&names[kind],name)
+    tags[kind] = tag(&names[kind])
+}
+
+fun CacheMethod(kind: I32, op: I32, name: *ffi.CChar, hash: I64) {
+    owners[op] = kind
+    if tags[kind] != 0 { methods[op] = Method(&names[kind], name, hash) }
+}
+
+fun CacheSignal(kind: I32, index: I32, name: *ffi.CChar) {
+    NewName(&signals[index], name)
+    signalTypes[index] = kind
+}
+
+fun TablesReady() -> Bool {
+    for i in 1..tags.Len() { if tags[i] == 0 { return false } }
+    for i in 1..methods.Len() { if methods[i] == 0 { return false } }
+    true
+}
+
+fun ClearTables() {
+    for i in 1..names.Len() {
+        if names[i] != 0 { Destroy(21,&names[i]) }
+        names[i] = 0
+        tags[i] = 0
+    }
+    for i in 1..signals.Len() {
+        if signals[i] != 0 { Destroy(21,&signals[i]) }
+        signals[i] = 0
+        signalTypes[i] = 0
+    }
+    for i in 1..methods.Len() { methods[i] = 0; owners[i] = 0 }
+}
+
 fun InstanceId(obj: USize) -> I64 {
+    if obj == 0 { return 0 }
     let id = F_object_get_instance_id()
     id(obj)
 }
+
+fun NodeResult(obj: USize) -> I64 { InstanceId(obj) }
 
 fun Resolve(id: I64) -> USize {
     if !registered || id == 0 { return 0 }
@@ -15,66 +54,140 @@ fun Resolve(id: I64) -> USize {
     find(id)
 }
 
-fun NewString(s: *USize, data: *U8, size: I64) -> Bool {
-    let ctor = F_string_new_with_utf8_chars_and_len2()
-    ctor(s, data as *ffi.CChar, size) == 0
-}
-
 fun AsClass(obj: USize, tag: USize) -> USize {
-    if obj == 0 { return 0 }
+    if obj == 0 || tag == 0 { return 0 }
     let check = F_object_cast_to()
     check(obj, tag)
 }
 
+fun ValidNode(id: I64, kind: I32) -> Bool { AsClass(Resolve(id), tags[kind]) != 0 }
+
+fun ResolveOwner(id: I64, kind: I32) -> USize {
+    if !registered { return 0 }
+    if kind == TYPE_INPUT || kind == TYPE_RESOURCELOADER {
+        let get = F_global_get_singleton()
+        return get(&names[kind])
+    }
+    if kind == TYPE_PACKEDSCENE || kind == TYPE_TEXTURE2D || kind == TYPE_AUDIOSTREAM || kind == TYPE_MESH {
+        return ResourcePtr(id, kind)
+    }
+    if kind == TYPE_OBJECT && !ValidNode(id,TYPE_NODE) { return 0 }
+    AsClass(Resolve(id), tags[kind])
+}
+
+fun Call(id: I64, op: I32, args: USize, result: USize) -> Bool {
+    if !registered || methods[op] == 0 { return false }
+    let obj = ResolveOwner(id, owners[op])
+    if obj == 0 { return false }
+    Invoke(methods[op], obj, args, result)
+    true
+}
+
+// Godot String 本身是一个指针大小的值。构造失败仍要析构已初始化的对象。
+fun NewString(s: *USize, data: *U8, size: I64) -> Bool {
+    if !ValidBytes(data,size) { return false }
+    let ctor = F_string_new_with_utf8_chars_and_len2()
+    if ctor(s, data as *ffi.CChar, size) == 0 { return true }
+    Destroy(4,s)
+    false
+}
+
+fun InitText(arg: *TextArg, data: *U8, size: I64, kind: I32) -> Bool {
+    if !registered { return false }
+    if kind == 4 { return NewString(&arg.raw,data,size) }
+    var text: USize = 0
+    if !NewString(&text,data,size) { return false }
+    let get = F_variant_get_ptr_constructor()
+    let convert = get(kind,2) as ffi.CFunc[(*USize,*USize) -> Unit]
+    var ptr = (&text) as USize
+    convert(&arg.raw,&ptr)
+    Destroy(4,&text)
+    true
+}
+
+fun DropText(arg: *TextArg, kind: I32) { Destroy(kind,&arg.raw) }
+
+fun ReadText(id: I64, op: I32, data: *U8, size: I64) -> I64 {
+    if !ValidBytes(data,size) { return -1 }
+    var s: USize = 0
+    if !Call(id,op,0,(&s) as USize) { return -1 }
+    let write = F_string_to_utf8_chars()
+    var n = write((&s) as USize, data, 0)
+    if n > 0 && n <= size { n = write((&s) as USize,data,n) }
+    Destroy(4,&s)
+    n
+}
+
 fun Lookup(owner: I64, data: *U8, size: I64, kind: I32) -> I64 {
-    let obj = Resolve(owner)
-    if obj == 0 { return 0 }
-    var name: USize = 0
-    if !NewString(&name, data, size) { return 0 }
-    let getCtor = F_variant_get_ptr_constructor()
-    let makePath = getCtor(22, 2) as ffi.CFunc[(*USize, *USize) -> Unit]
-    var nodePath: USize = 0
-    var arg = (&name) as USize
-    makePath(&nodePath, &arg)
-    var dest: USize = 0
-    arg = (&nodePath) as USize
-    Invoke(pathBind, obj, (&arg) as USize, (&dest) as USize)
-    Destroy(22, &nodePath)
-    Destroy(4, &name)
-    let tag = if kind == 1 { labelTag } else if kind == 2 { node2dTag } else { buttonTag }
-    if AsClass(dest, tag) == 0 { return 0 }
-    InstanceId(dest)
+    var path = TextArg{}
+    if !InitText(&path,data,size,22) { return 0 }
+    var result: USize = 0
+    var p = (&path) as USize
+    let ok = Call(owner,OP_NODE_GET_NODE_OR_NULL,(&p) as USize,(&result) as USize)
+    DropText(&path,22)
+    if !ok { return 0 }
+    InstanceId(AsClass(result, tags[kind]))
 }
 
 fun WriteLabel(id: I64, data: *U8, size: I64) -> Bool {
-    let obj = AsClass(Resolve(id), labelTag)
-    if obj == 0 { return false }
-    var text: USize = 0
-    if !NewString(&text, data, size) { return false }
-    var arg = (&text) as USize
-    Invoke(textBind, obj, (&arg) as USize, 0)
-    Destroy(4, &text)
-    true
+    var text = TextArg{}
+    if !InitText(&text,data,size,4) { return false }
+    var p = (&text) as USize
+    let ok = Call(id, OP_LABEL_SET_TEXT, (&p) as USize, 0)
+    DropText(&text,4)
+    ok
 }
 
 fun Move(id: I64, x: I32, y: I32) -> Bool {
-    let obj = AsClass(Resolve(id), node2dTag)
-    if obj == 0 { return false }
-    var point: Array[F32, 2] = [x as F32, y as F32]
-    var arg = point.AsPtr() as USize
-    Invoke(positionBind, obj, (&arg) as USize, 0)
-    true
+    Node2D{ id:id }.SetPositionV(Vector2.New(x as F32,y as F32))
 }
 
 fun SetFlag(id: I64, key: I32, value: Bool) -> Bool {
-    if key != 1 && key != 2 { return false }
-    let tag = if key == 1 { canvasTag } else { buttonTag }
-    let obj = AsClass(Resolve(id), tag)
-    if obj == 0 { return false }
-    let method = if key == 1 { visibleBind } else { disabledBind }
     var flag: U8 = if value { 1 } else { 0 }
     var arg = (&flag) as USize
-    Invoke(method, obj, (&arg) as USize, 0)
+    let op = if key == 1 { OP_CANVASITEM_SET_VISIBLE } else { OP_BASEBUTTON_SET_DISABLED }
+    Call(id,op,(&arg) as USize,0)
+}
+
+fun CreateNode(kind: I32) -> I64 {
+    if !registered || tags[kind] == 0 { return 0 }
+    let create = F_classdb_construct_object3()
+    let obj = create(&names[kind])
+    if obj == 0 { return 0 }
+    var what: I64 = 0
+    var reversed: U8 = 0
+    var args: Array[USize, 2] = [(&what) as USize, (&reversed) as USize]
+    Invoke(methods[OP_OBJECT_NOTIFICATION], obj, args.AsPtr() as USize, 0)
+    InstanceId(obj)
+}
+
+fun ChangeParent(id: I64, child: I64, add: Bool) -> Bool {
+    let parent = Node{ id:id }
+    let target = Node{ id:child }
+    if !parent.IsValid() || !target.IsValid() { return false }
+    let before = target.GetParent().id
+    if add {
+        if before != 0 || (target.IsQueuedForDeletion() ?? true) || (parent.IsQueuedForDeletion() ?? true) { return false }
+        var up = parent
+        for up.id != 0 {
+            if up.id == child { return false }
+            up = up.GetParent()
+        }
+    } else if before != id { return false }
+    var obj = Resolve(child)
+    var readable: U8 = 0
+    var internal: I64 = 0
+    var args: Array[USize,3] = [(&obj) as USize, (&readable) as USize, (&internal) as USize]
+    let op = if add { OP_NODE_ADD_CHILD } else { OP_NODE_REMOVE_CHILD }
+    if !Call(id, op, args.AsPtr() as USize, 0) { return false }
+    target.IsValid() && target.GetParent().id == (if add { id } else { 0 })
+}
+
+fun DropNode(id: I64) -> Bool {
+    let target = Node{ id:id }
+    if !target.IsValid() || target.GetParent().id != 0 || (target.IsInsideTree() ?? true) || (target.IsQueuedForDeletion() ?? true) { return false }
+    let drop = F_object_destroy()
+    drop(Resolve(id))
     true
 }
 

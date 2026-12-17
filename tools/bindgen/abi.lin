@@ -15,6 +15,7 @@ fun Records() -> List[Record] {
         Record{ cName: "GDExtensionClassCreationInfo6"; name: "ClassInfo"; size: 160 },
         Record{ cName: "GDExtensionClassMethodInfo"; name: "MethodInfo"; size: 88 },
         Record{ cName: "GDExtensionPropertyInfo"; name: "PropertyInfo"; size: 48 },
+        Record{ cName: "GDExtensionCallableCustomInfo2"; name: "CallableInfo"; size: 88 },
         Record{ cName: "GDExtensionCallError"; name: "CallError"; size: 12 }
     ]
 }
@@ -40,8 +41,28 @@ fun Scalar(types: ^json.JsonValue, name: String) -> String {
 
 fun Align(n: I64, width: I64) -> I64 { (n + width - 1) & ~(width - 1) }
 
+fun Callback(types: ^json.JsonValue, name: String, params: String, ret: String) {
+    let item = Named(types,name)
+    let args: List[String] = []
+    for arg in Rows(item.Get("arguments")) { args.Push(Field(arg,"type")) }
+    Require(Field(item,"kind") == "function" && String.Join(args,",") == params && Field(item.Get("return_value"),"type") == ret,
+        "Callback signature changed: " + name)
+}
+
 fun Layout(c: ^json.JsonValue) -> String {
     let types = c.Get("types")
+    let call = "const GDExtensionConstVariantPtr*,GDExtensionInt,GDExtensionVariantPtr,GDExtensionCallError*"
+    Callback(types,"GDExtensionClassCreateInstance3","void*,GDExtensionBool","GDExtensionObjectPtr")
+    Callback(types,"GDExtensionClassFreeInstance","void*,GDExtensionClassInstancePtr","")
+    Callback(types,"GDExtensionClassMethodCall","void*,GDExtensionClassInstancePtr," + call,"")
+    Callback(types,"GDExtensionCallableCustomCall","void*," + call,"")
+    Callback(types,"GDExtensionCallableCustomFree","void*","")
+    Callback(types,"GDExtensionCallableCustomIsValid","void*","GDExtensionBool")
+    Callback(types,"GDExtensionPtrConstructor","GDExtensionUninitializedTypePtr,const GDExtensionConstTypePtr*","")
+    Callback(types,"GDExtensionPtrDestructor","GDExtensionTypePtr","")
+    Callback(types,"GDExtensionPtrBuiltInMethod","GDExtensionTypePtr,const GDExtensionConstTypePtr*,GDExtensionTypePtr,int32_t","")
+    Callback(types,"GDExtensionVariantFromTypeConstructorFunc","GDExtensionUninitializedVariantPtr,GDExtensionTypePtr","")
+    Callback(types,"GDExtensionTypeFromVariantConstructorFunc","GDExtensionUninitializedTypePtr,GDExtensionVariantPtr","")
     let out = StringBuilder.New()
     out.Append(HEADER + NATIVE)
     let checks: List[String] = []
@@ -68,8 +89,8 @@ fun Layout(c: ^json.JsonValue) -> String {
         sizes.Push("    if SizeOf[" + rec.name + "]() != " + rec.size.ToString() + " { return false }")
         out.Append("}\n")
     }
-    Require(checks.Len() == 58, "Unexpected field count")
-    out.Append("\npub fun CheckLayout() -> Bool {\n" + String.Join(sizes, "\n") + "\n" + String.Join(checks, "\n") + "\n    true\n}\n\n")
+    Require(checks.Len() == 69, "Unexpected field count")
+    out.Append("\npub fun CheckLayout() -> Bool {\n" + String.Join(sizes, "\n") + "\n" + String.Join(checks, "\n") + "\n    true\n}\n")
     out.Build()
 }
 
@@ -82,7 +103,9 @@ fun Functions() -> List[String] {
         "classdb_unregister_extension_class", "variant_get_type", "get_variant_to_type_constructor",
         "get_variant_from_type_constructor", "variant_get_ptr_constructor", "packed_int32_array_operator_index",
         "object_get_instance_id", "object_get_instance_from_id", "string_new_with_utf8_chars_and_len2",
-        "object_cast_to", "variant_get_ptr_internal_getter", "packed_byte_array_operator_index_const"
+        "object_cast_to", "variant_get_ptr_internal_getter", "packed_byte_array_operator_index_const",
+        "string_to_utf8_chars", "object_destroy", "global_get_singleton", "ref_get_object", "ref_set_object",
+        "variant_call", "variant_destroy", "variant_get_object_instance_id", "callable_custom_create2"
     ]
 }
 
@@ -90,6 +113,10 @@ fun Functions() -> List[String] {
 fun Param(types: ^json.JsonValue, name: String) -> String {
     match name {
         "const char*" => "*ffi.CChar"
+        "char*" => "*U8"
+        "const GDExtensionConstVariantPtr*" => "USize"
+        "GDExtensionCallError*" => "*CallError"
+        "GDExtensionCallableCustomInfo2*" => "*CallableInfo"
         "int32_t*" => "*I32"
         "const uint8_t*" => "*U8"
         "GDObjectInstanceID" => "I64"

@@ -78,6 +78,21 @@ pub struct PropertyInfo {
 }
 
 @ReprC
+pub struct CallableInfo {
+    pub callable_userdata: USize = 0
+    pub token: USize = 0
+    pub object_id: U64 = 0
+    pub call_func: USize = 0
+    pub is_valid_func: USize = 0
+    pub free_func: USize = 0
+    pub hash_func: USize = 0
+    pub equal_func: USize = 0
+    pub less_than_func: USize = 0
+    pub to_string_func: USize = 0
+    pub get_argument_count_func: USize = 0
+}
+
+@ReprC
 pub struct CallError {
     pub error: I32 = 0
     pub argument: I32 = 0
@@ -90,6 +105,7 @@ pub fun CheckLayout() -> Bool {
     if SizeOf[ClassInfo]() != 160 { return false }
     if SizeOf[MethodInfo]() != 88 { return false }
     if SizeOf[PropertyInfo]() != 48 { return false }
+    if SizeOf[CallableInfo]() != 88 { return false }
     if SizeOf[CallError]() != 12 { return false }
     if OffsetOf[InitInfo]("minimum_initialization_level") != 0 { return false }
     if OffsetOf[InitInfo]("userdata") != 8 { return false }
@@ -146,17 +162,19 @@ pub fun CheckLayout() -> Bool {
     if OffsetOf[PropertyInfo]("hint") != 24 { return false }
     if OffsetOf[PropertyInfo]("hint_string") != 32 { return false }
     if OffsetOf[PropertyInfo]("usage") != 40 { return false }
+    if OffsetOf[CallableInfo]("callable_userdata") != 0 { return false }
+    if OffsetOf[CallableInfo]("token") != 8 { return false }
+    if OffsetOf[CallableInfo]("object_id") != 16 { return false }
+    if OffsetOf[CallableInfo]("call_func") != 24 { return false }
+    if OffsetOf[CallableInfo]("is_valid_func") != 32 { return false }
+    if OffsetOf[CallableInfo]("free_func") != 40 { return false }
+    if OffsetOf[CallableInfo]("hash_func") != 48 { return false }
+    if OffsetOf[CallableInfo]("equal_func") != 56 { return false }
+    if OffsetOf[CallableInfo]("less_than_func") != 64 { return false }
+    if OffsetOf[CallableInfo]("to_string_func") != 72 { return false }
+    if OffsetOf[CallableInfo]("get_argument_count_func") != 80 { return false }
     if OffsetOf[CallError]("error") != 0 { return false }
     if OffsetOf[CallError]("argument") != 4 { return false }
     if OffsetOf[CallError]("expected") != 8 { return false }
     true
 }
-
-const HASH_OBJECT_NOTIFICATION: I64 = 4023243586
-const HASH_NODE_GET_NODE_OR_NULL: I64 = 2734337346
-const HASH_NODE2D_SET_POSITION: I64 = 743155724
-const HASH_CANVASITEM_SET_VISIBLE: I64 = 2586408642
-const HASH_BASEBUTTON_SET_DISABLED: I64 = 2586408642
-const HASH_LABEL_SET_TEXT: I64 = 83702148
-const HASH_PACKEDBYTEARRAY_SIZE: I64 = 3173160232
-const HASH_PACKEDINT32ARRAY_RESIZE: I64 = 848867239

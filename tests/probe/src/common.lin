@@ -9,6 +9,7 @@ unsafe var button = godot.Button{ id: 0 }
 pub fun Bind(id: I64) -> Bool {
     let node = godot.Node{ id: id }
     unsafe {
+        receiver = node
         label = node.GetLabelUtf8(ffi.CStr("../Label") as *U8, 8)
         ship = node.GetNode2DUtf8(ffi.CStr("../Ship") as *U8, 7)
         button = node.GetButtonUtf8(ffi.CStr("../Button") as *U8, 9)

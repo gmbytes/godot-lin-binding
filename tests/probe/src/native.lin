@@ -18,7 +18,10 @@ fun Free(id: USize) {
 fun Run(id: USize, args: *USize, n: I64) -> I64 {
     if n < 1 || godot.Kind(args[0]) != 2 { return -11 }
     let op = godot.IntValue(args[0])
-    if op == 0 { return if Bind(id as I64) { 1 } else { 0 } }
+    if op == 0 {
+        godot.ResetConnections(godot.Node{ id:id as I64 })
+        return if Bind(id as I64) { 1 } else { 0 }
+    }
     if op == 1 && n == 3 { return if Present(godot.IntValue(args[1]) as I32, godot.IntValue(args[2]) as I32) { 1 } else { 0 } }
     if op == 2 && n == 3 { return if MoveShip(godot.IntValue(args[1]) as I32, godot.IntValue(args[2]) as I32) { 1 } else { 0 } }
     if op == 3 { return live }
@@ -34,6 +37,7 @@ fun Run(id: USize, args: *USize, n: I64) -> I64 {
         let parent = godot.Node{ id: id as I64 }
         return parent.GetLabelUtf8(ffi.CStr("../Button") as *U8, 9).id
     }
+    if op >= 10 { return Check(op as I32,if n > 1 { godot.IntValue(args[1]) } else { 0 }) as I64 }
     -10
 }
 

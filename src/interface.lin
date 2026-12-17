@@ -27,6 +27,15 @@ unsafe var ptr_string_new_with_utf8_chars_and_len2: USize = 0
 unsafe var ptr_object_cast_to: USize = 0
 unsafe var ptr_variant_get_ptr_internal_getter: USize = 0
 unsafe var ptr_packed_byte_array_operator_index_const: USize = 0
+unsafe var ptr_string_to_utf8_chars: USize = 0
+unsafe var ptr_object_destroy: USize = 0
+unsafe var ptr_global_get_singleton: USize = 0
+unsafe var ptr_ref_get_object: USize = 0
+unsafe var ptr_ref_set_object: USize = 0
+unsafe var ptr_variant_call: USize = 0
+unsafe var ptr_variant_destroy: USize = 0
+unsafe var ptr_variant_get_object_instance_id: USize = 0
+unsafe var ptr_callable_custom_create2: USize = 0
 
 fun ClearInterface() {
     ptr_get_godot_version2 = 0
@@ -52,6 +61,15 @@ fun ClearInterface() {
     ptr_object_cast_to = 0
     ptr_variant_get_ptr_internal_getter = 0
     ptr_packed_byte_array_operator_index_const = 0
+    ptr_string_to_utf8_chars = 0
+    ptr_object_destroy = 0
+    ptr_global_get_singleton = 0
+    ptr_ref_get_object = 0
+    ptr_ref_set_object = 0
+    ptr_variant_call = 0
+    ptr_variant_destroy = 0
+    ptr_variant_get_object_instance_id = 0
+    ptr_callable_custom_create2 = 0
 }
 
 fun LoadInterface(proc: USize) -> Bool {
@@ -102,6 +120,24 @@ fun LoadInterface(proc: USize) -> Bool {
     if ptr_variant_get_ptr_internal_getter == 0 { ClearInterface(); return false }
     ptr_packed_byte_array_operator_index_const = get(ffi.CStr("packed_byte_array_operator_index_const"))
     if ptr_packed_byte_array_operator_index_const == 0 { ClearInterface(); return false }
+    ptr_string_to_utf8_chars = get(ffi.CStr("string_to_utf8_chars"))
+    if ptr_string_to_utf8_chars == 0 { ClearInterface(); return false }
+    ptr_object_destroy = get(ffi.CStr("object_destroy"))
+    if ptr_object_destroy == 0 { ClearInterface(); return false }
+    ptr_global_get_singleton = get(ffi.CStr("global_get_singleton"))
+    if ptr_global_get_singleton == 0 { ClearInterface(); return false }
+    ptr_ref_get_object = get(ffi.CStr("ref_get_object"))
+    if ptr_ref_get_object == 0 { ClearInterface(); return false }
+    ptr_ref_set_object = get(ffi.CStr("ref_set_object"))
+    if ptr_ref_set_object == 0 { ClearInterface(); return false }
+    ptr_variant_call = get(ffi.CStr("variant_call"))
+    if ptr_variant_call == 0 { ClearInterface(); return false }
+    ptr_variant_destroy = get(ffi.CStr("variant_destroy"))
+    if ptr_variant_destroy == 0 { ClearInterface(); return false }
+    ptr_variant_get_object_instance_id = get(ffi.CStr("variant_get_object_instance_id"))
+    if ptr_variant_get_object_instance_id == 0 { ClearInterface(); return false }
+    ptr_callable_custom_create2 = get(ffi.CStr("callable_custom_create2"))
+    if ptr_callable_custom_create2 == 0 { ClearInterface(); return false }
     true
 }
 
@@ -195,4 +231,40 @@ fun F_variant_get_ptr_internal_getter() -> ffi.CFunc[(I32) -> USize] {
 
 fun F_packed_byte_array_operator_index_const() -> ffi.CFunc[(USize, I64) -> *U8] {
     ptr_packed_byte_array_operator_index_const as ffi.CFunc[(USize, I64) -> *U8]
+}
+
+fun F_string_to_utf8_chars() -> ffi.CFunc[(USize, *U8, I64) -> I64] {
+    ptr_string_to_utf8_chars as ffi.CFunc[(USize, *U8, I64) -> I64]
+}
+
+fun F_object_destroy() -> ffi.CFunc[(USize) -> Unit] {
+    ptr_object_destroy as ffi.CFunc[(USize) -> Unit]
+}
+
+fun F_global_get_singleton() -> ffi.CFunc[(*USize) -> USize] {
+    ptr_global_get_singleton as ffi.CFunc[(*USize) -> USize]
+}
+
+fun F_ref_get_object() -> ffi.CFunc[(USize) -> USize] {
+    ptr_ref_get_object as ffi.CFunc[(USize) -> USize]
+}
+
+fun F_ref_set_object() -> ffi.CFunc[(USize, USize) -> Unit] {
+    ptr_ref_set_object as ffi.CFunc[(USize, USize) -> Unit]
+}
+
+fun F_variant_call() -> ffi.CFunc[(USize, *USize, USize, I64, USize, *CallError) -> Unit] {
+    ptr_variant_call as ffi.CFunc[(USize, *USize, USize, I64, USize, *CallError) -> Unit]
+}
+
+fun F_variant_destroy() -> ffi.CFunc[(USize) -> Unit] {
+    ptr_variant_destroy as ffi.CFunc[(USize) -> Unit]
+}
+
+fun F_variant_get_object_instance_id() -> ffi.CFunc[(USize) -> I64] {
+    ptr_variant_get_object_instance_id as ffi.CFunc[(USize) -> I64]
+}
+
+fun F_callable_custom_create2() -> ffi.CFunc[(USize, *CallableInfo) -> Unit] {
+    ptr_callable_custom_create2 as ffi.CFunc[(USize, *CallableInfo) -> Unit]
 }

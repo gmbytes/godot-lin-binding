@@ -1,82 +1,204 @@
-//! 声明类和完整签名共同决定绑定，避免同名的 set_position 相互覆盖。
-import std.json
+//! 为每个方法只生成一份参数转换。子类复用声明类的实现。
 import std.strings
 
-struct MethodSpec {
-    owner: String
-    name: String
-    params: String
-    result: String
-    builtin: Bool = false
-    method: String = ""
-    adapter: String = ""
+fun Name(m: Method) -> String {
+    if m.owner == "Node2D" && m.name == "set_position" { return "SetPositionV" }
+    Pascal(m.name)
 }
 
-fun Methods() -> List[MethodSpec] {
-    [
-        MethodSpec{ owner:"Object"; name:"notification"; params:"int,bool"; result:"void" },
-        MethodSpec{ owner:"Node"; name:"get_node_or_null"; params:"NodePath"; result:"Node" },
-        MethodSpec{ owner:"Node2D"; name:"set_position"; params:"Vector2"; result:"void"; method:"SetPosition(self, x: I32, y: I32)"; adapter:"Move(self.id, x, y)" },
-        MethodSpec{ owner:"CanvasItem"; name:"set_visible"; params:"bool"; result:"void"; method:"SetVisible(self, value: Bool)"; adapter:"SetFlag(self.id, 1, value)" },
-        MethodSpec{ owner:"BaseButton"; name:"set_disabled"; params:"bool"; result:"void"; method:"SetDisabled(self, value: Bool)"; adapter:"SetFlag(self.id, 2, value)" },
-        MethodSpec{ owner:"Label"; name:"set_text"; params:"String"; result:"void"; method:"SetTextUtf8(self, data: *U8, size: I64)"; adapter:"size >= 0 && WriteLabel(self.id, data, size)" },
-        MethodSpec{ owner:"PackedByteArray"; name:"size"; params:""; result:"int"; builtin:true },
-        MethodSpec{ owner:"PackedInt32Array"; name:"resize"; params:"int"; result:"int"; builtin:true }
-    ]
+fun Result(m: Method) -> String {
+    if m.result == "void" { return "Bool" }
+    if m.result == "Node" { return "Node" }
+    if m.result == "String" { return "I64" }
+    "?" + LinType(m.result)
 }
 
-fun Hashes(api: ^json.JsonValue) -> String {
+fun Failure(m: Method) -> String {
+    if m.result == "void" { return "false" }
+    if m.result == "Node" { return "Node{}" }
+    if m.result == "String" { return "-1" }
+    ".None"
+}
+
+fun TextPrefix(m: Method, a: Argument) -> String {
+    for item in m.args {
+        if TextType(item.ty) { return if item.name == a.name { "" } else { Pascal(a.name) } }
+    }
+    ""
+}
+
+fun Body(m: Method, owner: String) -> String {
     let out = StringBuilder.New()
-    for spec in Methods() {
-        let group = if spec.builtin { "builtin_classes" } else { "classes" }
-        let cls = Named(api.Get(group),spec.owner)
-        let method = Named(cls.Get("methods"),spec.name)
-        let params: List[String] = []
-        for arg in Rows(method.Get("arguments")) { params.Push(Field(arg,"type")) }
-        var ret = if spec.builtin { Field(method,"return_type") } else { Field(method.Get("return_value"),"type") }
-        if ret == "" { ret = "void" }
-        let hash = Number(method, "hash")
-        let valid = hash >= 0 && method.Get("is_vararg").Stringify() == "false" && method.Get("is_static").Stringify() == "false"
-        Require(valid && ret == spec.result && String.Join(params,",") == spec.params, "Invalid method: " + spec.owner + "." + spec.name)
-        out.Append("const HASH_" + spec.owner.ToUpper() + "_" + spec.name.ToUpper() + ": I64 = " + hash.ToString() + "\n")
+    let args: List[String] = []
+    let receiver = if owner == "Input" { "0" } else { "self.id" }
+    let op = Op(m)
+    if m.result == "String" {
+        return "        ReadText(" + receiver + ", " + op + ", data, size)\n"
+    }
+    if m.owner == "Label" && m.name == "set_text" {
+        return "        self.id != 0 && ValidBytes(data, size) && WriteLabel(self.id, data, size)\n"
+    }
+    if m.owner == "BaseButton" && m.name == "set_disabled" || m.owner == "CanvasItem" && m.name == "set_visible" {
+        let flag = if m.name == "set_visible" { "1" } else { "2" }
+        return "        self.id != 0 && SetFlag(self.id, " + flag + ", p" + Pascal(m.args[0].name) + ")\n"
+    }
+    var cleanup = ""
+    for i in 0..m.args.Len() {
+        let a = m.args[i]
+        let p = "p" + Pascal(a.name)
+        let v = "v" + i.ToString()
+        let fail = " { " + cleanup + "return " + Failure(m) + " }\n"
+        if TextType(a.ty) {
+            let k = if a.ty == "String" { "4" } else { "21" }
+            out.Append("        var " + v + " = TextArg{}\n")
+            out.Append("        if !InitText(&" + v + ", data" + TextPrefix(m,a) + ", size" + TextPrefix(m,a) + ", " + k + ")" + fail)
+            cleanup = "DropText(&" + v + ", " + k + "); " + cleanup
+        } else if IsResource(a.ty) {
+            out.Append("        var " + v + " = ResourcePtr(" + p + ".id, " + Id(a.ty) + ")\n")
+            out.Append("        if " + v + " == 0" + fail)
+        } else if a.ty == "bool" {
+            out.Append("        var " + v + ": U8 = if " + p + " { 1 } else { 0 }\n")
+        } else {
+            out.Append("        var " + v + " = " + p + "\n")
+        }
+        args.Push("(&" + v + ") as USize")
+    }
+    var ptr = "0"
+    if args.Len() > 0 {
+        out.Append("        var args: Array[USize," + args.Len().ToString() + "] = [" + String.Join(args,", ") + "]\n")
+        ptr = "args.AsPtr() as USize"
+    }
+    let prefix = "Call(" + receiver + ", " + op + ", " + ptr + ", "
+    if m.result == "void" {
+        if cleanup == "" { out.Append("        " + prefix + "0)\n") } else {
+            out.Append("        let ok = " + prefix + "0)\n        " + cleanup + "ok\n")
+        }
+    } else {
+        let ty = if m.result == "Node" { "USize" } else if m.result == "bool" { "U8" } else { LinType(m.result) }
+        let zero = if ty == "F64" { "0.0" } else if Has(ValueNames(),ty) { ty + "{}" } else { "0" }
+        out.Append("        var value: " + ty + " = " + zero + "\n")
+        out.Append("        let ok = " + prefix + "(&value) as USize)\n        " + cleanup + "if !ok { return " + Failure(m) + " }\n")
+        let result = if m.result == "Node" { "Node{ id: NodeResult(value) }" } else if m.result == "bool" { ".Some(value != 0)" } else { ".Some(value)" }
+        out.Append("        " + result + "\n")
     }
     out.Build()
 }
 
-fun Scene(api: ^json.JsonValue) -> String {
-    let out = StringBuilder.New()
-    let classes = api.Get("classes")
-    let targets = ["Label", "Node2D", "Button"]
-    out.Append(HEADER + "@file:Unsafe\n\npub struct Node {\n    pub id: I64\n}\n")
-    for name in targets { out.Append("\npub struct " + name + " {\n    pub id: I64\n}\n") }
-    out.Append("\ndef Node {\n")
-    for i in 0..targets.Len() {
-        let name = targets[i]
-        out.Append("    pub unsafe fun Get" + name + "Utf8(self, data: *U8, size: I64) -> " + name + " {\n")
-        out.Append("        if self.id == 0 || size < 0 { return " + name + "{ id: 0 } }\n")
-        out.Append("        " + name + "{ id: Lookup(self.id, data, size, " + (i+1).ToString() + ") }\n    }\n")
-        out.Append("    @When(BuildTarget.HAS_GC)\n    pub fun Get" + name + "(self, path: String) -> " + name + " {\n")
-        out.Append("        pin (path) { return self.Get" + name + "Utf8(path.AsPtr(), path.Len()) }\n    }\n")
+fun Wrapper(m: Method, owner: String, full: Bool) -> String {
+    let params: List[String] = []
+    let args: List[String] = []
+    let forward: List[String] = []
+    if owner != "Input" { params.Push("self") }
+    var hasDefaults = false
+    var raw = m.result == "String"
+    if raw {
+        params.Push("data: *U8, size: I64")
+        forward.Push("data, size")
     }
-    out.Append("}\n")
-    for name in targets {
-        let ancestors: Set[String] = Set.New()
-        var cls = name
-        for cls != "" {
-            Require(!ancestors.Has(cls), "Cyclic inheritance: " + cls)
-            ancestors.Add(cls)
-            cls = Field(Named(classes, cls),"inherits")
+    for a in m.args {
+        let p = "p" + Pascal(a.name)
+        // 动画名称即使有空默认值也保留为显式参数，便于指定要播放的剪辑。
+        if a.initial != "" && !TextType(a.ty) {
+            hasDefaults = true
+            if !full { args.Push(Default(a)); continue }
         }
-        Require(ancestors.Has("Node"), name + " must inherit Node")
+        if TextType(a.ty) {
+            raw = true
+            let part = TextPrefix(m,a)
+            params.Push("data" + part + ": *U8, size" + part + ": I64")
+            args.Push("data" + part + ", size" + part)
+            forward.Push("data" + part + ", size" + part)
+        } else {
+            params.Push(p + ": " + LinType(a.ty))
+            args.Push(p)
+            forward.Push(p)
+        }
+    }
+    if full && !hasDefaults { return "" }
+    let suffix = if full { "Ex" } else { "" }
+    let method = Name(m) + suffix + if raw { "Utf8" } else { "" }
+    let access = if raw { "pub unsafe fun " } else { "pub fun " }
+    let signature = "    " + access + method + "(" + String.Join(params,", ") + ") -> " + Result(m)
+    let target = if owner == "Input" { "Input." } else { "self." }
+    if owner != m.owner {
+        return signature + " { self.As" + m.owner + "()." + method + "(" + String.Join(forward,", ") + ") }\n"
+    }
+    if !full && hasDefaults {
+        let other = Name(m) + "Ex" + if raw { "Utf8" } else { "" }
+        return signature + " { " + target + other + "(" + String.Join(args,", ") + ") }\n"
+    }
+    signature + " {\n" + Body(m,owner) + "    }\n"
+}
+
+fun Lookups(model: List[Target]) -> String {
+    let out = StringBuilder.New()
+    for t in model {
+        if !t.isNode { continue }
+        let name = t.name
+        out.Append("    pub unsafe fun Get" + name + "Utf8(self, data: *U8, size: I64) -> " + name + " {\n")
+        out.Append("        if self.id == 0 || !ValidBytes(data, size) { return " + name + "{} }\n")
+        out.Append("        " + name + "{ id: Lookup(self.id, data, size, " + Id(name) + ") }\n    }\n")
+        if name != "Node" {
+            out.Append("    pub fun As" + name + "(self) -> " + name + " {\n")
+            out.Append("        " + name + "{ id: if ValidNode(self.id, " + Id(name) + ") { self.id } else { 0 } }\n    }\n")
+        }
+    }
+    out.Build()
+}
+
+fun Scene(model: List[Target]) -> String {
+    let out = StringBuilder.New()
+    out.Append(HEADER + "@file:Unsafe\n")
+    for t in model {
+        if t.name == "Object" { continue }
+        out.Append("\npub struct " + t.name + " {\n")
+        if t.isNode || IsResource(t.name) { out.Append("    pub id: I64 = 0\n") }
+        out.Append("}\n")
+    }
+    for t in model {
+        let name = t.name
+        if name == "Object" || name == "ResourceLoader" { continue }
         out.Append("\ndef " + name + " {\n")
-        for spec in Methods() {
-            if spec.method == "" || !ancestors.Has(spec.owner) { continue }
-            let raw = spec.name == "set_text"
-            let access = if raw { "pub unsafe fun " } else { "pub fun " }
-            out.Append("    " + access + spec.method + " -> Bool {\n        self.id != 0 && " + spec.adapter + "\n    }\n")
-            if raw {
-                out.Append("    @When(BuildTarget.HAS_GC)\n    pub fun SetText(self, value: String) -> Bool {\n")
-                out.Append("        pin (value) { return self.SetTextUtf8(value.AsPtr(), value.Len()) }\n    }\n")
+        if t.isNode {
+            if t.canNew { out.Append("    pub fun New() -> " + name + " { " + name + "{ id: CreateNode(" + Id(name) + ") } }\n") }
+            out.Append("    pub fun IsValid(self) -> Bool { ValidNode(self.id, " + Id(name) + ") }\n")
+            if name == "Node" { out.Append(Lookups(model)) } else {
+                out.Append("    pub fun AddChild(self, child: Node) -> Bool { self.AsNode().AddChild(child) }\n")
+                out.Append("    pub fun RemoveChild(self, child: Node) -> Bool { self.AsNode().RemoveChild(child) }\n")
+                out.Append("    pub fun FreeDetached(self) -> Bool { self.AsNode().FreeDetached() }\n")
+            }
+        }
+        if IsResource(name) {
+            out.Append("    pub fun IsValid(self) -> Bool { ResourcePtr(self.id, " + Id(name) + ") != 0 }\n")
+            out.Append("    pub fun Release(self) -> Bool { ReleaseResource(self.id, " + Id(name) + ") }\n")
+        }
+        let seen: Set[String] = Set.New()
+        for owner in t.supers {
+            var index = 0
+            for base in model {
+                if base.name != owner { index += base.signals.Len(); continue }
+                if owner != name && base.isNode {
+                    out.Append("    pub fun As" + owner + "(self) -> " + owner + " { " + owner + "{ id: self.id } }\n")
+                }
+                for m in base.methods {
+                    if Managed(owner,m.name) || seen.Has(m.name) { continue }
+                    if owner == "Object" {
+                        if t.isNode { out.Append("    pub fun IsQueuedForDeletion(self) -> ?Bool { Queued(self.id) }\n") }
+                        continue
+                    }
+                    seen.Add(m.name)
+                    if owner == "Node2D" && m.name == "set_position" {
+                        out.Append("    pub fun SetPosition(self, x: I32, y: I32) -> Bool { self.id != 0 && Move(self.id, x, y) }\n")
+                    }
+                    for full in [false,true] {
+                        out.Append(Wrapper(m,name,full))
+                    }
+                }
+                for signal in base.signals {
+                    index += 1
+                    out.Append("    pub fun " + Pascal(signal) + "(self) -> Signal { Signal{ source: self.id; kind: " + index.ToString() + " } }\n")
+                }
+                break
             }
         }
         out.Append("}\n")

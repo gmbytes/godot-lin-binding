@@ -1,0 +1,69 @@
+//! 跨平台公开句柄。节点只借用实例，资源令牌拥有一次显式释放权。
+@file:NoGC
+@file:Unsafe
+
+@ReprC
+struct TextArg {
+    raw: USize = 0
+    len: I32 = 0
+}
+
+fun ValidBytes(data: *U8, size: I64) -> Bool {
+    size >= 0 && size <= 2147483647 && (data as USize != 0 || size == 0)
+}
+
+def Node {
+    pub fun AddChild(self, child: Node) -> Bool {
+        self.id != 0 && child.id != 0 && self.id != child.id && ChangeParent(self.id, child.id, true)
+    }
+    pub fun RemoveChild(self, child: Node) -> Bool {
+        self.id != 0 && child.id != 0 && self.id != child.id && ChangeParent(self.id, child.id, false)
+    }
+    // 只同步销毁尚未挂入场景树的节点。已挂载的节点使用 QueueFree。
+    pub fun FreeDetached(self) -> Bool { self.id != 0 && DropNode(self.id) }
+}
+
+// 目标是本次游戏的 LinHost。信号触发时调用 dispatch(command, payload, 0)。
+pub struct Callable {
+    pub receiver: Node
+    pub command: I32
+}
+
+def Callable {
+    pub fun Call(self) -> Bool { SendCommand(self.receiver.id, self.command, 0) }
+    pub fun New(receiver: Node, command: I32) -> Callable {
+        Callable{ receiver: receiver; command: command }
+    }
+}
+
+pub struct Signal {
+    pub source: I64
+    pub kind: I32
+}
+
+def Signal {
+    pub fun Connect(self, target: Callable) -> Bool { SignalOp(self, target, 1) }
+    pub fun IsConnected(self, target: Callable) -> Bool { SignalOp(self, target, 2) }
+    pub fun Disconnect(self, target: Callable) -> Bool { SignalOp(self, target, 3) }
+}
+
+fun Queued(id: I64) -> ?Bool {
+    var result: U8 = 0
+    if !Call(id, OP_OBJECT_IS_QUEUED_FOR_DELETION, 0, (&result) as USize) { return .None }
+    .Some(result != 0)
+}
+
+def ResourceLoader {
+    pub unsafe fun LoadPackedSceneUtf8(data: *U8, size: I64) -> PackedScene {
+        PackedScene{ id: LoadResource(TYPE_PACKEDSCENE, data, size) }
+    }
+    pub unsafe fun LoadTexture2DUtf8(data: *U8, size: I64) -> Texture2D {
+        Texture2D{ id: LoadResource(TYPE_TEXTURE2D, data, size) }
+    }
+    pub unsafe fun LoadAudioStreamUtf8(data: *U8, size: I64) -> AudioStream {
+        AudioStream{ id: LoadResource(TYPE_AUDIOSTREAM, data, size) }
+    }
+    pub unsafe fun LoadMeshUtf8(data: *U8, size: I64) -> Mesh {
+        Mesh{ id: LoadResource(TYPE_MESH, data, size) }
+    }
+}

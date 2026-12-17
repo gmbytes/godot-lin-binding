@@ -1,0 +1,66 @@
+//! 只选择对游戏公开的功能。参数、默认值、声明类、继承关系和 ABI 均从 Godot 导出数据读取。
+//! 首三个类型的编号兼容已有的 Web 入口。每次更改配置都需重新生成并重建两端。
+struct Selection {
+    owner: String
+    properties: String = ""
+    methods: String = ""
+    signals: String = ""
+}
+
+fun Profile() -> List[Selection] {
+    [
+        Selection{ owner: "Label"; properties: "text horizontal_alignment vertical_alignment autowrap_mode visible_characters" },
+        Selection{ owner: "Node2D"; properties: "position rotation rotation_degrees scale global_position"; methods: "set_transform set_global_transform translate rotate look_at to_global to_local" },
+        Selection{ owner: "Button"; properties: "text flat" },
+        Selection{ owner: "Node"; methods: "is_inside_tree get_parent get_child_count get_child add_child remove_child get_index queue_free set_process is_processing set_physics_process is_physics_processing set_process_input is_processing_input get_node_or_null"; signals: "ready tree_entered tree_exiting tree_exited" },
+        Selection{ owner: "CanvasItem"; properties: "visible modulate self_modulate z_index"; methods: "is_visible_in_tree show hide queue_redraw get_local_mouse_position get_global_mouse_position get_transform get_global_transform" },
+        Selection{ owner: "Control"; properties: "custom_minimum_size rotation scale pivot_offset mouse_filter"; methods: "set_position get_position set_size get_size get_rect get_global_rect grab_focus release_focus has_focus"; signals: "resized mouse_entered mouse_exited focus_entered focus_exited" },
+        Selection{ owner: "BaseButton"; properties: "disabled toggle_mode button_pressed"; methods: "set_pressed_no_signal"; signals: "pressed button_up button_down toggled" },
+        Selection{ owner: "Sprite2D"; properties: "centered offset flip_h flip_v hframes vframes frame frame_coords"; methods: "set_texture get_rect"; signals: "frame_changed" },
+        Selection{ owner: "TextureRect"; properties: "stretch_mode"; methods: "set_texture" },
+        Selection{ owner: "ColorRect"; properties: "color" },
+        Selection{ owner: "Timer"; properties: "wait_time one_shot paused"; methods: "start stop is_stopped get_time_left"; signals: "timeout" },
+        Selection{ owner: "Range"; properties: "min_value max_value step value"; methods: "set_value_no_signal" },
+        Selection{ owner: "ProgressBar"; properties: "show_percentage" },
+        Selection{ owner: "Camera2D"; properties: "offset enabled zoom"; methods: "make_current is_current" },
+        Selection{ owner: "AudioStreamPlayer"; properties: "volume_db pitch_scale stream_paused"; methods: "set_stream play seek stop is_playing get_playback_position"; signals: "finished" },
+        Selection{ owner: "CollisionObject2D"; properties: "collision_layer collision_mask"; methods: "set_collision_layer_value get_collision_layer_value set_collision_mask_value get_collision_mask_value" },
+        Selection{ owner: "Area2D"; properties: "monitoring monitorable gravity"; signals: "body_entered body_exited area_entered area_exited" },
+        Selection{ owner: "CharacterBody2D"; properties: "up_direction velocity"; methods: "move_and_slide is_on_floor is_on_wall is_on_ceiling get_slide_collision_count get_real_velocity" },
+        Selection{ owner: "RigidBody2D"; properties: "gravity_scale linear_velocity angular_velocity"; methods: "apply_central_impulse" },
+        Selection{ owner: "CollisionShape2D"; properties: "disabled" },
+        Selection{ owner: "AnimationMixer"; properties: "active"; methods: "has_animation" },
+        Selection{ owner: "AnimationPlayer"; properties: "speed_scale"; methods: "play pause stop is_playing get_current_animation_position get_current_animation_length seek" },
+        Selection{ owner: "AnimatedSprite2D"; properties: "frame speed_scale flip_h"; methods: "play pause stop is_playing"; signals: "animation_finished frame_changed" },
+        Selection{ owner: "Node3D"; properties: "transform global_transform position rotation rotation_degrees quaternion scale global_position visible"; methods: "show hide rotate_x rotate_y rotate_z translate translate_object_local to_local to_global" },
+        Selection{ owner: "Camera3D"; properties: "fov near far"; methods: "make_current is_current project_ray_normal project_ray_origin unproject_position" },
+        Selection{ owner: "Sprite3D"; methods: "set_texture" },
+        Selection{ owner: "MeshInstance3D"; methods: "set_mesh" },
+        Selection{ owner: "CollisionObject3D"; properties: "collision_layer collision_mask" },
+        Selection{ owner: "Area3D"; properties: "monitoring monitorable"; signals: "body_entered body_exited area_entered area_exited" },
+        Selection{ owner: "CharacterBody3D"; properties: "up_direction velocity"; methods: "move_and_slide is_on_floor is_on_wall is_on_ceiling get_real_velocity" },
+        Selection{ owner: "RigidBody3D"; properties: "gravity_scale linear_velocity angular_velocity"; methods: "apply_central_impulse" },
+        Selection{ owner: "CollisionShape3D"; properties: "disabled" },
+        Selection{ owner: "PackedScene"; methods: "can_instantiate instantiate" },
+        Selection{ owner: "Texture2D"; methods: "get_width get_height get_size" },
+        Selection{ owner: "AudioStream"; methods: "get_length" },
+        Selection{ owner: "Mesh"; methods: "get_surface_count get_aabb" },
+        Selection{ owner: "Input"; methods: "is_action_pressed is_action_just_pressed is_action_just_released get_action_strength get_axis is_key_pressed is_mouse_button_pressed" },
+        Selection{ owner: "Object"; methods: "is_queued_for_deletion is_class notification connect is_connected disconnect" },
+        Selection{ owner: "ResourceLoader"; methods: "load exists" }
+    ]
+}
+
+fun Resources() -> List[String] { ["PackedScene", "Texture2D", "AudioStream", "Mesh"] }
+
+fun IsResource(name: String) -> Bool {
+    for item in Resources() { if item == name { return true } }
+    false
+}
+
+// 这些操作额外约束了对象所有权、参数借用或回调的生命周期。
+fun Managed(owner: String, name: String) -> Bool {
+    if owner == "Object" { return name != "is_queued_for_deletion" }
+    if owner == "ResourceLoader" { return true }
+    owner == "Node" && (name == "get_node_or_null" || name == "add_child" || name == "remove_child")
+}

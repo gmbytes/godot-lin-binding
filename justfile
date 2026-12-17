@@ -44,6 +44,14 @@ test: _init
 test-web: test
     node tests/web.mjs
 
+# 隔离所有手写字符串便利接口，裸链接生成的全部公开方法
+nogc: _init
+    node tests/nogc.mjs
+
+# 用独立副本测试不兼容的引擎接口、失效的生成物和无 GC 约束
+compat: check
+    node tests/compat.mjs
+
 # 用 Windows x64 Godot 4.8 启动隔离验证工程
 [windows]
 smoke: check test

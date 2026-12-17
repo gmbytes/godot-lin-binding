@@ -1,0 +1,64 @@
+//! 每次成功加载持有一份 Godot Ref。复制 Lin 句柄不会增加引用，重复释放会失败。
+@file:When(BuildTarget.ARCH != .Wasm32)
+@file:NoGC
+@file:Unsafe
+
+unsafe var refs: Array[USize,128] = Array.Zero()
+unsafe var tickets: Array[I64,128] = Array.Zero()
+unsafe var sequence: I64 = 0
+
+fun ResourcePtr(id: I64, kind: I32) -> USize {
+    let index = id & 127
+    if !registered || id <= 0 || tickets[index] != id { return 0 }
+    let get = F_ref_get_object()
+    AsClass(get((&refs[index]) as USize), tags[kind])
+}
+
+fun DropRef(index: I64) {
+    tickets[index] = 0
+    let set = F_ref_set_object()
+    set((&refs[index]) as USize, 0)
+}
+
+fun ClearResources() {
+    for i in 0..refs.Len() {
+        if tickets[i] != 0 { DropRef(i) }
+    }
+}
+
+fun ReleaseResource(id: I64, kind: I32) -> Bool {
+    if ResourcePtr(id,kind) == 0 { return false }
+    DropRef(id & 127)
+    true
+}
+
+fun LoadResource(kind: I32, data: *U8, size: I64) -> I64 {
+    if !registered || size <= 0 { return 0 }
+    var path = TextArg{}
+    if !InitText(&path,data,size,4) { return 0 }
+    let handle = LoadRef(kind, &path)
+    DropText(&path,4)
+    handle
+}
+
+fun LoadRef(kind: I32, path: *TextArg) -> I64 {
+    var hint: USize = 0
+    var cache: I64 = 1
+    var args: Array[USize,3] = [path as USize, (&hint) as USize, (&cache) as USize]
+    var exists: U8 = 0
+    if !Call(0,OP_RESOURCELOADER_EXISTS,args.AsPtr() as USize,(&exists) as USize) || exists == 0 { return 0 }
+    for _ in 0..refs.Len() {
+        if sequence >= 9223372036854775807 { return 0 }
+        sequence += 1
+        let id = sequence
+        let index = id & 127
+        if tickets[index] != 0 { continue }
+        tickets[index] = id
+        if !Call(0,OP_RESOURCELOADER_LOAD,args.AsPtr() as USize,(&refs[index]) as USize) || ResourcePtr(id,kind) == 0 {
+            DropRef(index)
+            return 0
+        }
+        return id
+    }
+    0
+}

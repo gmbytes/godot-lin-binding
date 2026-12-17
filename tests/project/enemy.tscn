@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[sub_resource type="Animation" id="Anim"]
+resource_name = "walk"
+length = 2.0
+
+[sub_resource type="AnimationLibrary" id="Library"]
+_data = { &"walk": SubResource("Anim") }
+
+[node name="Enemy" type="Node2D"]
+
+[node name="Player" type="AnimationPlayer" parent="."]
+libraries = { &"": SubResource("Library") }

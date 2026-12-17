@@ -1,63 +1,94 @@
 # godot-lin-binding
 
-用 Lin 0.11.1 调用 Godot 4.8 Standard 单精度 API。包名为 `godot`。原生端通过 GDExtension C 接口调用 Godot，Web 和微信通过 WASM 导入调用宿主。使用官方 Godot 即可，无需修改引擎源码。
+用 Lin 0.11.1 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
 
-## 在 Lin 项目中使用
+## 在项目中使用
 
-将仓库检出到项目的 `plugins/godot-lin-binding/`，在游戏的 `lin.toml` 添加本地依赖。已有 `[dependencies]` 时只添加第二行。
+把仓库放入 `plugins/godot-lin-binding/`，按游戏的 `lin.toml` 所在位置调整依赖路径。已有 `[dependencies]` 时只添加依赖行。
 
 ```toml
 [dependencies]
 godot = { path = "./plugins/godot-lin-binding" }
 ```
 
-宿主初始化完成后，把根节点传给游戏代码。在带 Lin 运行时的构建中，字符串参数会在调用期间借用 UTF-8 数据。
+示例中的 `root` 是宿主传入的 `LinHost` 节点。路径相对于它解析。每帧使用的节点可以保存句柄。下面的代码可以放在独立的 `--bare` 工程中，字符串常量在编译时转成 UTF-8 指针。
+
+```lin
+@file:NoGC
+@file:Unsafe
+import godot
+import std.ffi
+
+fun MoveShip(root: godot.Node) -> Bool {
+    let ship = root.GetNode2DUtf8(ffi.CStr("../Ship") as *U8, 7)
+    let p = godot.Vector2.New(12.5, -3.25)
+    if !ship.SetPositionV(p) { return false }
+    if let .Some(actual) = ship.GetPosition() { return actual == p }
+    false
+}
+```
+
+使用 Lin 运行时的游戏可以通过手写的 [hosted.lin](src/hosted.lin) 借用已有的 `String`。这里按键触发 `dispatch(3, 0, 0)`，由游戏的命令处理函数响应。
 
 ```lin
 import godot
 
 @NoGC
-fun Show(root: godot.Node, title: String) -> Bool {
-    let label = root.GetLabel("../Label")
-    let ship = root.GetNode2D("../Ship")
-    return label.SetText(title) && ship.SetPosition(40, 80)
+fun BindButton(root: godot.Node) -> Bool {
+    let pressed = root.GetButton("../Target/Hit").Pressed()
+    let action = godot.Callable.New(root, 3)
+    return pressed.IsConnected(action) || pressed.Connect(action)
 }
 ```
 
-每帧移动对象时应复用已经查找到的节点句柄。原生端每次调用按实例 ID 检查对象和类型。Web 端返回入队状态，宿主执行批次时检查对象是否有效。
+完整场景见[裸构建示例](tests/probe/src/scenes.lin)、[起步模板](https://github.com/gmbytes/godot-lin/tree/main/framework/templates/starter)和 [Tower 敌人管理](https://github.com/gmbytes/godot-lin/blob/main/examples/tower/fixed/game_bootstrap/enemies.lin)。
 
-| 类型 | 已提供的方法 |
+## 生成代码的无 GC 保证
+
+[lin.toml](lin.toml) 声明 `bare = true`。生成器给每份 Lin 输出写入 `@file:NoGC`，并拒绝会引入托管运行时的代码。所有生成方法都可在没有 `hosted.lin` 的情况下使用。生成的 Lin 文件中没有 `String` 参数、`pin`、`HAS_GC` 分支、托管容器和捕获闭包。
+
+| 生成文件 | 作用 |
 |---|---|
-| `Node` | `GetLabel`、`GetNode2D`、`GetButton` |
-| `Node2D` | `SetPosition`、`SetVisible` |
-| `Label` | `SetText`、`SetVisible` |
-| `Button` | `SetDisabled`、`SetVisible` |
+| [abi.lin](src/abi.lin)、[interface.lin](src/interface.lin) | 原生结构布局、回调和 C 接口 |
+| [values.lin](src/values.lin) | 16 个按值传递的数学类型及布局检查 |
+| [codes.lin](src/codes.lin)、[tables.lin](src/tables.lin) | 类型、方法和信号编号，协议版本，原生 MethodBind 和类标签缓存 |
+| [scene.lin](src/scene.lin) | 场景句柄、继承转发、属性读写、默认参数、信号和类型转换 |
+| [schema.json](src/schema.json) | Web 和微信宿主读取的协议数据，不包含可执行代码 |
 
-## 无 GC 边界
+`just nogc` 在临时目录移除手写字符串适配，逐个引用生成的场景方法、数学类型构造器和原生注册入口，禁用缓存并执行 `--bare` 编译和链接。还会检查产物中的运行时符号和 WASM 导入、导出。在主工程中可执行 `just binding-nogc`。另有 `just compat` 向六份生成的 Lin 源码副本逐一注入托管列表分配，要求编译器全部以 `SEM041` 拒绝。
 
-[绑定源码](src/)使用 `@file:NoGC`，包声明 `bare = true`。独立的 `--bare` 调用示例在 [tests/probe](tests/probe/src/common.lin)。无运行时构建使用 `GetLabelUtf8`、`GetNode2DUtf8`、`GetButtonUtf8` 和 `SetTextUtf8`。调用者提供在本次调用期间有效的指针和字节长度。带运行时的构建可以继续用上表中的字符串方法。Godot 内部的对象、JS 宿主、外部回调及离线生成器的分配不在 Lin 绑定的保证范围内。
+无 GC 范围是 Lin 绑定层。离线 [Lin 生成器](tools/bindgen/)、游戏状态、Godot 对象、JS 和 GDScript 宿主仍可分配内存。`hosted.lin` 也受 `@file:NoGC` 约束，只有启用 Lin 运行时才参与编译，`pin` 的借用限于同步调用。
 
-- 原生端在主线程调用 [Start、Register 和 Stop](src/native.lin)。宿主提供实例分配、释放、命令和快照回调。参见[最小扩展入口](tests/probe/src/native.lin)及[加载配置](tests/project/probe.gdextension)。
-- `BorrowBytes` 的数据属于传入的 Godot Variant，只能在该对象有效的借用期内读取。需要跨调用持有时由宿主复制。`ReturnWords` 将调用方提供的数据写入 Godot 持有的数组。
-- Web 和微信实现 [env.gd_lookup、gd_label、gd_move、gd_flag](src/web.lin) 四个导入。宿主须在返回前消费或复制内存中的文本。最小协议测试见 [tests/web.mjs](tests/web.mjs)。
-- 游戏状态、服务队列、热更新和平台导出由宿主负责。完整接入示例见 [godot-lin](https://github.com/gmbytes/godot-lin)。
+## 调用和生命周期
+
+当前配置选取 39 个类、296 个 MethodBind 签名、86 组读写属性和 26 个信号。继承转发和默认参数会产生多个 Lin 入口，不能将入口数量当作 Godot 方法数。覆盖常用 2D、UI、资源、输入、定时器、音频、物理、动画和部分 3D API，具体范围见 [profile.lin](tools/bindgen/profile.lin)。
+
+- **值与错误**　在 Godot 主线程调用。数值和结构体读回使用可选值，`.None` 表示失败。`false`、`0`、空文本可以是有效结果。找不到节点或类型不匹配时返回零句柄。`AsNode()` 用于向上转换，`Node.AsNode2D()` 会检查实际类型。
+- **UTF-8**　`*Utf8` 接口的长度单位是字节。调用者保证缓冲区在同步调用期间有效。`GetTextUtf8` 返回所需字节数，空间不足不写入，不补结尾零，失败返回 `-1`。`BorrowBytes` 借用 Godot Variant，跨调用的数据应由宿主复制。`ReturnWords` 写入由 Godot 管理的数组。
+- **场景树**　`New()` 或 `PackedScene.Instantiate()` 创建未挂载节点。`AddChild` 后由树管理。已挂载的节点可用 `QueueFree` 延迟释放，或先 `RemoveChild` 再 `FreeDetached`。同步释放仅允许无父节点、未入树、未排队删除的节点。不要持久化句柄。
+- **资源**　`ResourceLoader` 可加载 PackedScene、Texture2D、AudioStream 和 Mesh。一次成功加载持有一份引用。用完调用一次 `Release()`，句柄副本共享释放权。实例化后的场景独立存在。原生每个扩展、Web 每个宿主最多同时持有 128 份资源引用。
+- **信号**　`Connect`、`IsConnected`、`Disconnect` 使用相同的源、信号、接收者与正整数命令号。接收者必须是 `LinHost`。`Callable.Call()` 可直接触发。回调为 `dispatch(command, payload, 0)`，无参数时 payload 为 0，布尔值为 0 或 1，节点参数为当前会话的节点句柄。每个原生扩展或 Web 宿主最多 256 个同时连接。重开和释放宿主时应清理连接。
+- **原生**　通过 [Start、Register 和 Stop](src/native.lin) 初始化扩展，提供实例和回调。主线程按 ID 重新解析对象，调用缓存的 MethodBind。见[最小扩展入口](tests/probe/src/native.lin)与[加载配置](tests/project/probe.gdextension)。
+- **Web 与微信**　集成 [bridge.js](web/bridge.js)、[scene.gd](web/scene.gd) 与 `schema.json`。`CheckProtocol()` 在启动时核对版本。`gd_move`、`gd_label` 和 `gd_flag` 返回入队状态，宿主按序执行批次。同步查询、读回及生命周期操作会先刷新之前的写入，按请求编号接收结果。每个页面一个 Lin 主实例。
 
 ## 生成与验证
 
-安装 just 和 Lin 0.11.1。默认从 PATH 查找 `lin` 和 `godot`，也可把环境变量 `LIN`、`GODOT` 设置为相应可执行文件的绝对路径。Windows 上使用 Godot 的控制台程序。
+安装 just 和 Lin 0.11.1。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。JS 测试使用 Node.js 24 内置模块。
 
 | 命令 | 用途 |
 |---|---|
-| `just test` | 运行生成器单元测试，检查无 GC 包，编译 Windows x64 和 wasm32 的独立验证程序。无需 Godot。 |
-| `just test-web` | 使用 Node.js 24 检查 WASM 导入、中文文本、失败返回和 1 万次移动。 |
-| `just check` | 使用本机 Godot 导出两份 JSON，检查生成源码是否过期。 |
-| `just generate` | 用 [Lin 生成器](tools/bindgen/)重建 `src/abi.lin`、`src/interface.lin`、`src/scene.lin`。 |
-| `just smoke` | 在 Windows x64 的 Godot 中加载扩展并检查实际节点状态、数组读写和释放。 |
+| `just test` | 运行生成器单测，检查无 GC 包，编译 Windows x64 与 wasm32 验证程序，无需 Godot |
+| `just nogc` | 独立检查所有生成入口，覆盖 Windows x64 和 wasm32 |
+| `just test-web` | 执行裸 WASM、协议版本、读写顺序、UTF-8、过期与缺失回复测试 |
+| `just check` | 用 Godot 导出两份 JSON，比较所有生成物，不改动源码 |
+| `just generate` | 按当前配置重新生成六份 Lin 源码和 Web 协议数据 |
+| `just compat` | 检查两次生成一致、错误签名、布局、继承和过期输出等反例 |
+| `just smoke` | 在 Windows Godot 中运行 [2D 与 UI](tests/project/main.tscn)、[动画](tests/project/enemy.tscn)和[独立 3D 场景](tests/project/stage_3d.tscn) |
 
-只提交生成源码。本机导出的 JSON、测试工程和二进制保存在 Git 忽略的 `bin/`。新增方法时先在 [Methods](tools/bindgen/scene.lin) 声明所属类和签名，补齐原生及 WASM 的转换、用例，再运行生成和校验命令。类方法经 MethodBind 和 ptrcall 调用。内置类型的方法另用 Godot 的内置方法查询接口。
+新增 API 先在 [profile.lin](tools/bindgen/profile.lin) 声明使用的类、方法、属性或信号。新参数类型还需要补充原生与 Web 编解码和失败用例。运行 `just generate`、`just check`、`just nogc`、`just compat` 和场景测试。提交生成物，保留本机导出的完整 JSON 和测试产物在 Git 忽略的 `bin/` 下。
 
-## 跨平台构建
+## 主工程的跨平台检查
 
-本包的源码通过 `BuildTarget.ARCH` 选择原生或 WASM 后端。Linux 和 Android 共享库需要 Lin 0.11.1 的 [ELF 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/native/lin_0_11_1_elf.patch)。iOS 静态库使用 [Apple 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/apple/lin_0_11_1_apple.patch)，包括裸构建所需的 ARM64 内存复制与清零函数。在 godot-lin 主工程根目录运行 `just binding-all`，由工作区准备交叉编译器并检查所有目标。此命令不涉及设备安装或签名。
+在 [godot-lin](https://github.com/gmbytes/godot-lin) 根目录运行 `just binding-all`，对 Windows、Linux、Android x86_64 与 ARM64、macOS ARM64、iOS ARM64 和 WASM 做七目标裸构建。Linux 和 Android 使用 Lin 0.11.1 的 [ELF 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/native/lin_0_11_1_elf.patch)，Apple 目标使用 [Apple 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/apple/lin_0_11_1_apple.patch)。iOS 生成静态库。`just binding-scenes` 在 Windows Godot、Chrome WebGL 2 和模拟微信宿主中运行同一组场景。交叉编译与浏览器模拟不能替代真机验收。
 
 本仓库沿用 [Apache-2.0](LICENSE) 许可。

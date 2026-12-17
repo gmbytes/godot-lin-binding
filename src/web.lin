@@ -1,7 +1,14 @@
-//! WASM 宿主在调用返回前复制 UTF-8 字节。成功表示命令已经入队。
+//! 标量、结构体和临时文本均在本次导入期间复制。批量写入在读取或改变生命周期前刷新。
 @file:When(BuildTarget.ARCH == .Wasm32)
 @file:NoGC
 @file:Unsafe
+
+@Extern("gd_protocol", lib: "env")
+fun HostProtocol(revision: I32) -> I32
+
+pub fun CheckProtocol() -> Bool {
+    CheckValueLayout() && OffsetOf[TextArg]("len") == SizeOf[USize]() && HostProtocol(REVISION) == 1
+}
 
 @Extern("gd_lookup", lib: "env")
 fun HostLookup(owner: I32, text: I32, len: I32, kind: I32) -> I32
@@ -18,7 +25,7 @@ fun HostFlag(node: I32, key: I32, value: I32) -> I32
 fun IsSlot(id: I64) -> Bool { id > 0 && id <= 2147483647 }
 
 fun Lookup(owner: I64, data: *U8, size: I64, kind: I32) -> I64 {
-    if !IsSlot(owner) || size > 2147483647 { return 0 }
+    if !IsSlot(owner) || !ValidBytes(data,size) { return 0 }
     HostLookup(owner as I32, data as I32, size as I32, kind) as I64
 }
 
@@ -32,4 +39,72 @@ fun Move(id: I64, x: I32, y: I32) -> Bool {
 
 fun SetFlag(id: I64, key: I32, value: Bool) -> Bool {
     IsSlot(id) && HostFlag(id as I32, key, if value { 1 } else { 0 }) == 1
+}
+
+
+@Extern("gd_call", lib: "env")
+fun HostCall(id: I32, op: I32, args: I32, result: I32, stride: I32) -> I32
+
+@Extern("gd_scene", lib: "env")
+fun HostScene(op: I32, id: I32, kind: I32, first: I32, second: I32) -> I32
+
+fun Call(id: I64, op: I32, args: USize, result: USize) -> Bool {
+    id >= 0 && id <= 2147483647 && HostCall(id as I32,op,args as I32,result as I32,SizeOf[USize]() as I32) == 1
+}
+
+fun InitText(arg: *TextArg, data: *U8, size: I64, kind: I32) -> Bool {
+    if !ValidBytes(data,size) { return false }
+    arg.raw = data as USize
+    arg.len = size as I32
+    true
+}
+
+fun DropText(arg: *TextArg, kind: I32) { arg.raw = 0; arg.len = 0 }
+
+fun ReadText(id: I64, op: I32, data: *U8, size: I64) -> I64 {
+    if !IsSlot(id) || !ValidBytes(data,size) { return -1 }
+    var response: Array[I32,3] = [data as I32, size as I32, -1]
+    if !Call(id,op,0,response.AsPtr() as USize) { return -1 }
+    response[2] as I64
+}
+
+fun NodeResult(slot: USize) -> I64 { slot as I64 }
+
+fun ValidNode(id: I64, kind: I32) -> Bool {
+    IsSlot(id) && HostScene(1,id as I32,kind,0,0) == 1
+}
+
+fun CreateNode(kind: I32) -> I64 {
+    HostScene(2,0,kind,0,0) as I64
+}
+
+fun ChangeParent(id: I64, child: I64, add: Bool) -> Bool {
+    IsSlot(id) && IsSlot(child) && HostScene(if add { 3 } else { 4 },id as I32,0,child as I32,0) == 1
+}
+
+fun DropNode(id: I64) -> Bool {
+    IsSlot(id) && HostScene(5,id as I32,0,0,0) == 1
+}
+
+fun LoadResource(kind: I32, data: *U8, size: I64) -> I64 {
+    if size == 0 || !ValidBytes(data,size) { return 0 }
+    HostScene(6,0,kind,data as I32,size as I32) as I64
+}
+
+fun ResourcePtr(id: I64, kind: I32) -> USize {
+    if !ValidNode(id,kind) { return 0 }
+    id as USize
+}
+
+fun ReleaseResource(id: I64, kind: I32) -> Bool {
+    IsSlot(id) && HostScene(7,id as I32,kind,0,0) == 1
+}
+
+fun SendCommand(id: I64, command: I32, payload: I64) -> Bool {
+    id == 1 && command > 0 && HostScene(10,1,0,command,payload as I32) == 1
+}
+
+fun SignalOp(signal: Signal, target: Callable, action: I32) -> Bool {
+    if !IsSlot(signal.source) || target.command <= 0 || target.receiver.id != 1 { return false }
+    HostScene(8,signal.source as I32,signal.kind,target.command,action) == 1
 }

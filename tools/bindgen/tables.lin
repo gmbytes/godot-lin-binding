@@ -1,0 +1,109 @@
+//! Native 与 Web 使用同一组类型、方法和信号编号。编号只在同一个固定包内有效。
+import std.json
+import std.strings
+
+fun Id(name: String) -> String { "TYPE_" + name.ToUpper() }
+fun Op(m: Method) -> String { "OP_" + m.owner.ToUpper() + "_" + m.name.ToUpper() }
+
+fun Count(model: List[Target]) -> I64 {
+    var count = 0
+    for t in model { count += t.methods.Len() }
+    count
+}
+
+fun SignalCount(model: List[Target]) -> I64 {
+    var count = 0
+    for t in model { count += t.signals.Len() }
+    count
+}
+
+fun Codes(model: List[Target]) -> String {
+    let out = StringBuilder.New()
+    out.Append(HEADER + "\n")
+    for t in model {
+        out.Append("const " + Id(t.name) + ": I32 = " + t.id.ToString() + "\n")
+    }
+    for t in model {
+        out.Append("\n")
+        for m in t.methods {
+            out.Append("const " + Op(m) + ": I32 = " + m.index.ToString() + "\n")
+        }
+    }
+    out.Build()
+}
+
+fun Builtin(api: ^json.JsonValue, name: String, method: String, args: String) -> String {
+    let cls = Named(api.Get("builtin_classes"),name)
+    let m = Named(cls.Get("methods"),method)
+    let params: List[String] = []
+    for a in Rows(m.Get("arguments")) { params.Push(Field(a,"type")) }
+    let hash = Number(m,"hash")
+    Require(hash > 0 && hash <= 4294967295 && m.Get("is_vararg").Stringify() == "false" &&
+        m.Get("is_static").Stringify() == "false" && String.Join(params,",") == args && Field(m,"return_type") == "int",
+        "Invalid builtin method: " + name + "." + method)
+    "const HASH_" + name.ToUpper() + "_" + method.ToUpper() + ": I64 = " + hash.ToString() + "\n"
+}
+
+fun Tables(api: ^json.JsonValue, model: List[Target]) -> String {
+    let out = StringBuilder.New()
+    out.Append(HEADER + NATIVE + "@file:Unsafe\nimport std.ffi\n\n")
+    out.Append(Builtin(api,"PackedByteArray","size",""))
+    out.Append(Builtin(api,"PackedInt32Array","resize","int"))
+    let types = (model.Len()+1).ToString()
+    let methods = (Count(model)+1).ToString()
+    let signals = (SignalCount(model)+1).ToString()
+    out.Append("\nunsafe var names: Array[USize," + types + "] = Array.Zero()\n")
+    out.Append("unsafe var tags: Array[USize," + types + "] = Array.Zero()\n")
+    out.Append("unsafe var methods: Array[USize," + methods + "] = Array.Zero()\n")
+    out.Append("unsafe var owners: Array[I32," + methods + "] = Array.Zero()\n")
+    out.Append("unsafe var signals: Array[USize," + signals + "] = Array.Zero()\n")
+    out.Append("unsafe var signalTypes: Array[I32," + signals + "] = Array.Zero()\n\n")
+    out.Append("fun LoadTables() -> Bool {\n")
+    var signal = 0
+    for t in model {
+        let ty = Id(t.name)
+        out.Append("    CacheType(" + ty + ", ffi.CStr(\"" + t.name + "\"))\n")
+        for m in t.methods {
+            out.Append("    CacheMethod(" + ty + ", " + Op(m) + ", ffi.CStr(\"" + m.name + "\"), " + m.hash.ToString() + ")\n")
+        }
+        for name in t.signals {
+            signal += 1
+            out.Append("    CacheSignal(" + ty + ", " + signal.ToString() + ", ffi.CStr(\"" + name + "\"))\n")
+        }
+    }
+    out.Append("    TablesReady()\n}\n")
+    out.Build()
+}
+
+fun Quoted(items: List[String]) -> String {
+    let result: List[String] = []
+    for s in items { result.Push("\"" + s + "\"") }
+    "[" + String.Join(result,",") + "]"
+}
+
+fun WebSchema(model: List[Target]) -> String {
+    let out = StringBuilder.New()
+    out.Append("{\n  \"types\": [null,\n")
+    for t in model {
+        let kind = if t.canNew { "new" } else if t.isNode { "node" } else if IsResource(t.name) { "resource" } else { "builtin" }
+        out.Append("    " + Quoted([t.name,kind]) + ",\n")
+    }
+    out.Append("  ],\n  \"methods\": [null,\n")
+    for t in model {
+        for m in t.methods {
+            if Managed(t.name,m.name) {
+                out.Append("    null,\n")
+            } else {
+                let args: List[String] = []
+                for a in m.args { args.Push(Wire(a.ty)) }
+                out.Append("    [\"" + t.name + "\",\"" + m.name + "\"," + Quoted(args) + ",\"" + Wire(m.result) + "\"],\n")
+            }
+        }
+    }
+    out.Append("  ],\n  \"signals\": [null,\n")
+    for t in model {
+        for s in t.signals { out.Append("    " + Quoted([t.name,s]) + ",\n") }
+    }
+    out.Append("  ],\n")
+    out.Build().Replace(",\n  ]","\n  ]")
+}

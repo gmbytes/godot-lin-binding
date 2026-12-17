@@ -1,0 +1,252 @@
+//! 从官方描述构造共用模型。只支持可逐项校验的签名，未知参数在生成阶段报错。
+import std.json
+import std.strings
+
+struct Argument {
+    name: String
+    ty: String
+    initial: String
+}
+
+struct Method {
+    owner: String
+    name: String
+    args: List[Argument]
+    result: String
+    hash: I64
+    index: I64
+}
+
+struct Target {
+    name: String
+    id: I64
+    supers: List[String]
+    canNew: Bool
+    isNode: Bool
+    methods: List[Method]
+    signals: List[String]
+}
+
+fun Pascal(name: String) -> String {
+    var result = ""
+    for part in name.Split("_") {
+        if part != "" { result += part.Slice(0,1).ToUpper() + part.Slice(1,part.Len()) }
+    }
+    result
+}
+
+fun Parents(classes: ^json.JsonValue, name: String) -> List[String] {
+    let result: List[String] = []
+    let seen: Set[String] = Set.New()
+    var cls = name
+    for cls != "" {
+        Require(!seen.Has(cls), "Cyclic inheritance: " + cls)
+        result.Push(cls)
+        seen.Add(cls)
+        cls = Field(Named(classes, cls),"inherits")
+    }
+    result
+}
+
+fun Has(items: List[String], item: String) -> Bool {
+    for x in items { if x == item { return true } }
+    false
+}
+
+fun ValueNames() -> List[String] {
+    ["Vector2", "Vector2i", "Rect2", "Rect2i", "Vector3", "Vector3i", "Transform2D",
+     "Vector4", "Vector4i", "Plane", "Quaternion", "AABB", "Basis", "Transform3D", "Projection", "Color"]
+}
+
+fun TextType(ty: String) -> Bool { ty == "String" || ty == "StringName" }
+
+fun LinType(ty: String) -> String {
+    if ty.StartsWith("enum::") || ty == "int" { return "I64" }
+    if ty == "float" { return "F64" }
+    if ty == "bool" { return "Bool" }
+    if TextType(ty) { return "String" }
+    Require(ty == "Node" || IsResource(ty) || Has(ValueNames(), ty), "Unsupported API type: " + ty)
+    ty
+}
+
+fun Wire(ty: String) -> String {
+    if ty.StartsWith("enum::") { return "int" }
+    ty
+}
+
+fun Default(arg: Argument) -> String {
+    let v = arg.initial
+    if v == "false" || v == "true" { return v }
+    if v == "-1" && arg.ty == "float" { return "-1.0" }
+    if v == "0" || v == "1" || v == "1.0" || v == "0.0" { return v }
+    if v == "Vector2(0, 0)" && arg.ty == "Vector2" { return "Vector2{}" }
+    Require(false, "Unsupported default argument: " + v)
+    ""
+}
+
+fun Signature(m: Method) -> String {
+    let params: List[String] = []
+    for a in m.args { params.Push(a.ty) }
+    String.Join(params,",") + "->" + m.result
+}
+
+fun SpecialSignature(key: String) -> String {
+    match key {
+        "Object.is_class" => "StringName->bool"
+        "Object.notification" => "int,bool->void"
+        "Object.connect" => "StringName,Callable,int->enum::Error"
+        "Object.is_connected" => "StringName,Callable->bool"
+        "Object.disconnect" => "StringName,Callable->void"
+        "Node.get_node_or_null" => "NodePath->Node"
+        "Node.add_child" => "Node,bool,enum::Node.InternalMode->void"
+        "Node.remove_child" => "Node->void"
+        "Node.get_parent" => "->Node"
+        "Node2D.set_position" => "Vector2->void"
+        "Control.set_position" => "Vector2,bool->void"
+        "CanvasItem.set_visible" => "bool->void"
+        "BaseButton.set_disabled" => "bool->void"
+        "Label.set_text" => "String->void"
+        "ResourceLoader.exists" => "String,String->bool"
+        "ResourceLoader.load" => "String,String,enum::ResourceLoader.CacheMode->Resource"
+        _ => ""
+    }
+}
+
+fun ParseMethod(owner: String, raw: ^json.JsonValue, index: I64) -> Method {
+    let name = Field(raw,"name")
+    let key = owner + "." + name
+    let args: List[Argument] = []
+    var optional = false
+    for arg in Rows(raw.Get("arguments")) {
+        let init = Field(arg,"default_value")
+        Require(!optional || init != "", "Non-trailing default: " + key)
+        optional = init != ""
+        args.Push(Argument{ name: Field(arg,"name"); ty: Field(arg,"type"); initial: init })
+    }
+    let ret = Field(raw.Get("return_value"),"type")
+    let hash = Number(raw,"hash")
+    let m = Method{ owner:owner; name:name; args:args; result:if ret == "" { "void" } else { ret }; hash:hash; index:index }
+    let fixed = SpecialSignature(key)
+    Require(hash > 0 && hash <= 4294967295 && raw.Get("is_vararg").Stringify() == "false" &&
+        raw.Get("is_static").Stringify() == "false" && raw.Get("is_virtual").Stringify() == "false" &&
+        (fixed == "" || fixed == Signature(m)), "Invalid method: " + key + " " + Signature(m))
+    if !Managed(owner,name) {
+        Require(args.Len() <= 4, "Too many arguments: " + key)
+        for a in args { _ = LinType(a.ty) }
+        if ret != "" { _ = LinType(ret) }
+    }
+    m
+}
+
+fun Words(text: String) -> List[String] {
+    if text == "" { return [] }
+    text.Split(" ")
+}
+
+// 公开、非索引且成对声明的属性可直接按名称选择。私有 setter 和继承的 getter 另外选取公开方法。
+fun Accessors(cls: ^json.JsonValue, property: String) -> List[String] {
+    let p = Named(cls.Get("properties"),property)
+    let get = Field(p,"getter")
+    let set = Field(p,"setter")
+    let key = Field(cls,"name") + "." + property
+    Require(get != "" && set != "" && !get.StartsWith("_") && !set.StartsWith("_") && Number(p,"index") < 0, "Cannot expose property: " + key)
+    let getter = Named(cls.Get("methods"),get)
+    let setter = Named(cls.Get("methods"),set)
+    let args = Rows(setter.Get("arguments"))
+    let ty = Field(getter.Get("return_value"),"type")
+    Require(Rows(getter.Get("arguments")).Len() == 0 && args.Len() == 1 && Field(args[0],"type") == ty &&
+        Field(p,"type") == Wire(ty) && Field(setter.Get("return_value"),"type") == "", "Incompatible property: " + key)
+    [get,set]
+}
+
+fun PropertyCount() -> I64 {
+    var total = 0
+    for t in Profile() { total += Words(t.properties).Len() }
+    total
+}
+
+fun Model(api: ^json.JsonValue) -> List[Target] {
+    let result: List[Target] = []
+    let classes = api.Get("classes")
+    let seen: Set[String] = Set.New()
+    var index = 0
+    for spec in Profile() {
+        let name = spec.owner
+        Require(!seen.Has(name), "Duplicate type: " + name)
+        seen.Add(name)
+        let cls = Named(classes,name)
+        let supers = Parents(classes,name)
+        let node = Has(supers,"Node")
+        Require(node || IsResource(name) || name == "Object" || name == "Input" || name == "ResourceLoader", "Unexpected class: " + name)
+        if IsResource(name) { Require(Has(supers,"Resource"), "Not a resource: " + name) }
+        let methods: List[Method] = []
+        let selected = Words(spec.methods)
+        for property in Words(spec.properties) {
+            for accessor in Accessors(cls,property) { selected.Push(accessor) }
+        }
+        for n in selected {
+            let key = name + "." + n
+            Require(!seen.Has(key), "Duplicate method: " + key)
+            seen.Add(key)
+            index += 1
+            methods.Push(ParseMethod(name, Named(cls.Get("methods"),n),index))
+        }
+        let signals: List[String] = []
+        if spec.signals != "" {
+            for n in spec.signals.Split(" ") {
+                let signal = Named(cls.Get("signals"),n)
+                let args = Rows(signal.Get("arguments"))
+                let expected = if n == "toggled" { "bool" } else if n.StartsWith("body_") { if name == "Area2D" { "Node2D" } else { "Node3D" } } else if n.StartsWith("area_") { name } else { "" }
+                let matches = if expected == "" { args.Len() == 0 } else { args.Len() == 1 && Field(args[0],"type") == expected }
+                Require(matches, "Signal needs an argument adapter: " + name + "." + n)
+                signals.Push(n)
+            }
+        }
+        result.Push(Target{ name:name; id:result.Len()+1; supers:supers; isNode:node;
+            canNew: node && cls.Get("is_instantiable").Stringify() == "true"; methods:methods; signals:signals })
+    }
+    result
+}
+
+fun Config(api: ^json.JsonValue, group: String) -> ^json.JsonValue {
+    for cfg in Rows(api.Get(group)) {
+        if Field(cfg,"build_configuration") == "float_64" { return cfg }
+    }
+    Require(false,"Missing single-precision 64-bit layout: " + group)
+    api
+}
+
+fun Values(api: ^json.JsonValue) -> String {
+    let sizes = Config(api,"builtin_class_sizes").Get("sizes")
+    let defs = Config(api,"builtin_class_member_offsets").Get("classes")
+    let out = StringBuilder.New()
+    let tests = StringBuilder.New()
+    out.Append(HEADER)
+    for name in ValueNames() {
+        let size = Number(Named(sizes,name),"size")
+        tests.Append("    if SizeOf[" + name + "]() != " + size.ToString() + " { return false }\n")
+        let params: List[String] = []
+        let init: List[String] = []
+        out.Append("\n@ReprC\npub struct " + name + " {\n")
+        var cursor = 0
+        for member in Rows(Named(defs,name).Get("members")) {
+            let key = Field(member,"member")
+            let meta = Field(member,"meta")
+            let scalar = meta == "float" || meta == "int32"
+            Require(scalar || Has(ValueNames(),meta), "Unknown math component: " + meta)
+            let ty = if meta == "float" { "F32" } else if meta == "int32" { "I32" } else { meta }
+            let zero = if ty == "F32" { "0.0 as F32" } else if scalar { "0" } else { ty + "{}" }
+            Require(cursor == Number(member,"offset"),"Bad math layout: " + name + "." + key)
+            tests.Append("    if OffsetOf[" + name + "](\"" + key + "\") != " + cursor.ToString() + " { return false }\n")
+            cursor += if scalar { 4 } else { Number(Named(sizes,meta),"size") }
+            out.Append("    pub " + key + ": " + ty + " = " + zero + "\n")
+            params.Push(key + ": " + ty)
+            init.Push(key + ": " + key)
+        }
+        Require(size > 0 && cursor == size, "Bad math size: " + name)
+        out.Append("}\n\ndef " + name + " {\n    pub fun New(" + String.Join(params,", ") + ") -> " + name + " {\n")
+        out.Append("        " + name + "{ " + String.Join(init,"; ") + " }\n    }\n}\n")
+    }
+    out.Append("\npub fun CheckValueLayout() -> Bool {\n" + tests.Build() + "    true\n}\n")
+    out.Build()
+}

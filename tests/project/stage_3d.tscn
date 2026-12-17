@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[node name="Stage" type="Node3D"]
+
+[node name="Character" type="CharacterBody3D" parent="."]
+
+[node name="Cube" type="MeshInstance3D" parent="."]
+
+[node name="Camera" type="Camera3D" parent="."]

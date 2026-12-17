@@ -1,0 +1,222 @@
+//! 与真实游戏相同的运行入口。在 Native、浏览器和微信适配层中执行同一组检查。
+@file:NoGC
+@file:Unsafe
+import godot
+import std.ffi
+
+unsafe var receiver = godot.Node{}
+unsafe var pending = godot.Node2D{}
+unsafe var hits: I32 = 0
+unsafe var others: I32 = 0
+unsafe var toggle: I64 = -1
+unsafe var entered: I64 = 0
+
+fun ReadWrite() -> I32 {
+    let zeroVector2 = godot.Vector2{}
+    let zeroRect2 = godot.Rect2{}
+    let zeroColor = godot.Color{}
+    if !godot.CheckValueLayout() { return -100 }
+    let p = godot.Vector2.New(-4.125,7.25)
+    if !ship.SetPositionV(p) || (ship.GetPosition() ?? zeroVector2) != p { return -101 }
+    if !ship.SetPosition(21,-7) || (ship.GetPosition() ?? zeroVector2) != godot.Vector2.New(21.0,-7.0) { return -102 }
+    if !label.SetPositionEx(p,false) || (label.GetPosition() ?? zeroVector2) != p { return -103 }
+    if !label.SetPosition(godot.Vector2.New(4.0,5.0)) || !label.AsControl().SetSize(godot.Vector2.New(200.0,80.0)) { return -104 }
+    let rect = label.AsControl().GetRect() ?? zeroRect2
+    if rect.position.x != 4.0 || rect.size.y != 80.0 { return -105 }
+    var buffer: Array[U8,32] = Array.Zero()
+    if label.GetTextUtf8(buffer.AsPtr(),3) != 10 || buffer[0] != 0 { return -106 }
+    if label.GetTextUtf8(buffer.AsPtr(),32) != 10 || buffer[0] != 230 || buffer[9] != 147 { return -107 }
+    if !button.SetDisabled(false) || (button.IsDisabled() ?? true) { return -108 }
+    if !button.SetTextUtf8(ffi.CStr("Play") as *U8, 4) || button.GetTextUtf8(buffer.AsPtr(),32) != 4 || buffer[0] != 80 { return -109 }
+    let tint = godot.Color.New(0.125,0.25,0.75,1.0)
+    if !ship.SetModulate(tint) || (ship.GetModulate() ?? zeroColor) != tint { return -110 }
+    if !ship.SetRotation(0.5) || (ship.GetRotation() ?? 0.0) != 0.5 { return -111 }
+    let wrong = godot.Control{ id:ship.id }
+    if wrong.IsValid() || wrong.SetPosition(p) || wrong.GetPosition() != .None { return -112 }
+    let bar = godot.ProgressBar.New()
+    if !bar.IsValid() || !bar.SetValue(45.0) || (bar.GetValue() ?? 0.0) != 45.0 || !bar.FreeDetached() { return -113 }
+    1
+}
+
+fun Life() -> I32 {
+    let zeroVector2i = godot.Vector2i{}
+    let zeroRect2 = godot.Rect2{}
+    let child = godot.Sprite2D.New()
+    let root = receiver
+    let before = root.GetChildCount() ?? -1
+    if before < 0 || !child.IsValid() || child.GetParent().id != 0 { return -201 }
+    if !root.AddChild(child.AsNode()) || !(child.IsInsideTree() ?? false) { return -202 }
+    if child.GetParent().id != root.id || child.FreeDetached() || root.AddChild(child.AsNode()) { return -203 }
+    if (root.GetChildCount() ?? -1) != before + 1 || root.GetChild(before).id != child.id { return -204 }
+    let tex = godot.ResourceLoader.LoadTexture2DUtf8(ffi.CStr("res://paint.tres") as *U8, 16)
+    if !tex.IsValid() || (tex.GetWidth() ?? 0) != 32 || !child.SetTexture(tex) { return -205 }
+    if !tex.Release() || tex.Release() || tex.IsValid() || child.SetTexture(tex) { return -206 }
+    if !child.SetHframes(2) || !child.SetFrameCoords(godot.Vector2i.New(1,0)) { return -207 }
+    if (child.GetFrameCoords() ?? zeroVector2i).x != 1 || (child.GetRect() ?? zeroRect2).size.x != 16.0 { return -208 }
+    if !root.RemoveChild(child.AsNode()) || root.RemoveChild(child.AsNode()) { return -209 }
+    if !child.FreeDetached() || child.IsValid() || child.FreeDetached() || child.GetPosition() != .None { return -210 }
+    pending = godot.Node2D.New()
+    if !root.AddChild(pending.AsNode()) || !pending.QueueFree() || !(pending.IsQueuedForDeletion() ?? false) { return -211 }
+    1
+}
+
+fun Scene() -> I32 {
+    if godot.ResourceLoader.LoadPackedSceneUtf8(ffi.CStr("res://missing.tscn") as *U8, 18).id != 0 { return -309 }
+    if godot.ResourceLoader.LoadPackedSceneUtf8(ffi.CStr("res://paint.tres") as *U8, 16).id != 0 { return -310 }
+    let resource = godot.ResourceLoader.LoadPackedSceneUtf8(ffi.CStr("res://enemy.tscn") as *U8, 16)
+    if !resource.IsValid() || !(resource.CanInstantiate() ?? false) { return -301 }
+    let enemy = resource.Instantiate()
+    if !resource.Release() || resource.IsValid() || resource.Instantiate().id != 0 { return -302 }
+    if !enemy.IsValid() || !receiver.AddChild(enemy) { return -303 }
+    let actor = enemy.GetNode2DUtf8(ffi.CStr(".") as *U8, 1)
+    let player = enemy.GetAnimationPlayerUtf8(ffi.CStr("Player") as *U8, 6)
+    if !actor.IsValid() || !player.IsValid() || !actor.SetPosition(33,44) { return -304 }
+    if !(player.HasAnimationUtf8(ffi.CStr("walk") as *U8, 4) ?? false) || !player.PlayUtf8(ffi.CStr("walk") as *U8, 4) { return -305 }
+    if !(player.IsPlaying() ?? false) || !player.Seek(0.75) { return -306 }
+    if (player.GetCurrentAnimationPosition() ?? 0.0) != 0.75 || !player.Stop() { return -307 }
+    if !receiver.RemoveChild(enemy) || !enemy.FreeDetached() || player.IsValid() || actor.IsValid() { return -308 }
+    1
+}
+
+fun Physics() -> I32 {
+    let zeroVector2 = godot.Vector2{}
+    let zeroVector3 = godot.Vector3{}
+    let zeroAABB = godot.AABB{}
+    let body = godot.CharacterBody2D.New()
+    let v = godot.Vector2.New(-6.5,123.0)
+    if !body.SetVelocity(v) || (body.GetVelocity() ?? zeroVector2) != v { return -401 }
+    if !body.SetCollisionMask(37) || (body.GetCollisionMask() ?? 0) != 37 || !body.FreeDetached() { return -402 }
+    let area = godot.Area2D.New()
+    if !area.SetMonitoring(false) || (area.IsMonitoring() ?? true) || !area.FreeDetached() { return -403 }
+    let stage = godot.ResourceLoader.LoadPackedSceneUtf8(ffi.CStr("res://stage_3d.tscn") as *U8, 19)
+    let scene = stage.Instantiate()
+    if !stage.Release() || !receiver.AddChild(scene) { return -404 }
+    let character = scene.GetCharacterBody3DUtf8(ffi.CStr("Character") as *U8, 9)
+    let cube = scene.GetMeshInstance3DUtf8(ffi.CStr("Cube") as *U8, 4)
+    let cam = scene.GetCamera3DUtf8(ffi.CStr("Camera") as *U8, 6)
+    let pos = godot.Vector3.New(1.5,-2.25,3.0)
+    if !character.SetPosition(pos) || (character.GetPosition() ?? zeroVector3) != pos { return -405 }
+    if !character.SetVelocity(pos) || (character.GetVelocity() ?? zeroVector3) != pos { return -406 }
+    let mesh = godot.ResourceLoader.LoadMeshUtf8(ffi.CStr("res://cube.tres") as *U8, 15)
+    if !mesh.IsValid() || !cube.SetMesh(mesh) || (mesh.GetAabb() ?? zeroAABB).size.y != 4.0 || !mesh.Release() { return -407 }
+    let matrix = godot.Basis.New(godot.Vector3.New(0.0,-1.0,0.0),godot.Vector3.New(1.0,0.0,0.0),godot.Vector3.New(0.0,0.0,1.0))
+    let xf = godot.Transform3D.New(matrix,pos)
+    let empty = godot.Transform3D{}
+    if !cube.SetTransform(xf) || (cube.GetTransform() ?? empty) != xf { return -410 }
+    let forward = cube.ToGlobal(godot.Vector3.New(1.0,0.0,0.0)) ?? zeroVector3
+    if forward != godot.Vector3.New(1.5,-1.25,3.0) { return -411 }
+    let rotation = godot.Quaternion.New(0.0,0.0,0.0,1.0)
+    let q = godot.Quaternion{}
+    if !cube.SetQuaternion(rotation) || (cube.GetQuaternion() ?? q) != rotation { return -412 }
+    if !cam.SetFov(65.0) || (cam.GetFov() ?? 0.0) != 65.0 { return -408 }
+    if !receiver.RemoveChild(scene) || !scene.FreeDetached() || cube.IsValid() { return -409 }
+    1
+}
+
+fun Services() -> I32 {
+    if godot.Input.GetAxisUtf8(ffi.CStr("ui_left") as *U8, 7,ffi.CStr("ui_right") as *U8, 8) == .None { return -601 }
+    if godot.Input.IsActionPressedUtf8(ffi.CStr("ui_accept") as *U8, 9) == .None { return -602 }
+    let timer = godot.Timer.New()
+    if !receiver.AddChild(timer.AsNode()) || !timer.SetWaitTime(2.5) || !timer.Start() || (timer.IsStopped() ?? true) { return -603 }
+    if (timer.GetTimeLeft() ?? 0.0) <= 0.0 || !timer.Stop() || !(timer.IsStopped() ?? false) { return -604 }
+    if !receiver.RemoveChild(timer.AsNode()) || !timer.FreeDetached() { return -605 }
+    let sound = godot.ResourceLoader.LoadAudioStreamUtf8(ffi.CStr("res://tone.tres") as *U8, 15)
+    let player = godot.AudioStreamPlayer.New()
+    if (sound.GetLength() ?? 0.0) <= 0.0 || !player.SetStream(sound) || !sound.Release() { return -606 }
+    if !player.SetVolumeDb(-12.5) || (player.GetVolumeDb() ?? 0.0) != -12.5 || !player.FreeDetached() { return -607 }
+    1
+}
+
+// 耗尽槽位后不能覆盖仍在使用的对象。复用槽位也不能让旧句柄重新生效。
+fun Capacity() -> I32 {
+    let path = ffi.CStr("res://enemy.tscn") as *U8
+    var scenes: Array[godot.PackedScene,128] = Array.Zero()
+    for i in 0..scenes.Len() {
+        scenes[i] = godot.ResourceLoader.LoadPackedSceneUtf8(path,16)
+        if scenes[i].id == 0 { return -701 }
+    }
+    if godot.ResourceLoader.LoadPackedSceneUtf8(path,16).id != 0 { return -702 }
+    let stale = scenes[43]
+    if !stale.Release() { return -703 }
+    scenes[43] = godot.ResourceLoader.LoadPackedSceneUtf8(path,16)
+    if stale.IsValid() || stale.Release() || !scenes[43].IsValid() { return -704 }
+    for i in 0..scenes.Len() { if !scenes[i].Release() { return -705 } }
+    let pressed = button.Pressed()
+    for i in 0..256 {
+        if !pressed.Connect(godot.Callable.New(receiver,1000 + (i as I32))) { return -706 }
+    }
+    if pressed.Connect(godot.Callable.New(receiver,2000)) { return -707 }
+    for i in 0..256 {
+        if !pressed.Disconnect(godot.Callable.New(receiver,1000 + (i as I32))) { return -708 }
+    }
+    1
+}
+
+fun Churn() -> I32 {
+    let path = ffi.CStr("res://enemy.tscn") as *U8
+    for i in 0..150 {
+        let scene = godot.ResourceLoader.LoadPackedSceneUtf8(path,16)
+        let child = scene.Instantiate()
+        if !scene.Release() || !child.FreeDetached() || child.IsValid() { return -709 }
+    }
+    1
+}
+
+fun Check(op: I32, payload: I64) -> I32 {
+    if op == 10 { return ReadWrite() }
+    if op == 11 { return Life() }
+    if op == 12 { return if !pending.IsValid() && pending.GetPosition() == .None { 1 } else { -212 } }
+    if op == 13 { return Scene() }
+    if op == 14 { return Physics() }
+    let pressed = button.Pressed()
+    let action = godot.Callable.New(receiver,77)
+    if op == 15 {
+        if !pressed.Connect(action) || !pressed.IsConnected(action) || pressed.Connect(action) { return -501 }
+        let wrong = godot.Callable.New(receiver,78)
+        if pressed.IsConnected(wrong) || pressed.Disconnect(wrong) { return -503 }
+        if pressed.Connect(godot.Callable.New(ship.AsNode(),77)) || pressed.Connect(godot.Callable.New(receiver,0)) { return -504 }
+        if !pressed.Connect(wrong) || !pressed.IsConnected(wrong) { return -505 }
+        return 1
+    }
+    if op == 16 {
+        if !pressed.Disconnect(action) || pressed.IsConnected(action) || pressed.Disconnect(action) { return -502 }
+        return 1
+    }
+    if op == 17 { return hits }
+    if op == 18 { return others }
+    if op == 19 {
+        if !pressed.Disconnect(godot.Callable.New(receiver,78)) || !action.Call() { return -506 }
+        if !button.SetToggleMode(true) || !button.Toggled().Connect(godot.Callable.New(receiver,79)) { return -507 }
+        return 1
+    }
+    if op == 20 { return toggle as I32 }
+    if op == 21 {
+        let area = receiver.GetArea2DUtf8(ffi.CStr("../Trigger") as *U8, 10)
+        let body = receiver.GetCharacterBody2DUtf8(ffi.CStr("../Body") as *U8, 7)
+        if !area.BodyEntered().Connect(godot.Callable.New(receiver,80)) { return -508 }
+        if !body.SetPosition(128,96) { return -509 }
+        return 1
+    }
+    if op == 22 {
+        let body = receiver.GetCharacterBody2DUtf8(ffi.CStr("../Body") as *U8, 7)
+        if entered == 0 || entered != body.id { return -510 }
+        let found = godot.Node{ id:entered }
+        if !found.IsValid() || found.GetParent().id != receiver.GetParent().id { return -511 }
+        return 1
+    }
+    if op == 23 {
+        for i in 0..300 {
+            let transient = godot.Button.New()
+            if !transient.Pressed().Connect(action) || !transient.FreeDetached() { return -512 }
+        }
+        return if pressed.Connect(action) { 1 } else { -513 }
+    }
+    if op == 24 { return Services() }
+    if op == 25 { return Capacity() }
+    if op == 26 { return Churn() }
+    if op == 77 { hits += 1; return 1 }
+    if op == 78 { others += 1; return 1 }
+    if op == 79 { toggle = payload; return 1 }
+    if op == 80 { entered = payload; return 1 }
+    -9
+}

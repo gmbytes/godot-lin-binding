@@ -1,0 +1,166 @@
+//! 每个 Godot 自定义 Callable 持有一个整数令牌。令牌不包含 Lin 对象或栈指针。
+//! 默认比较以 call_func 和 callable_userdata 为键，因此同一接收者的不同命令可以独立断开。
+@file:When(BuildTarget.ARCH != .Wasm32)
+@file:NoGC
+@file:Unsafe
+import std.ffi
+
+struct Listener {
+    ticket: USize = 0
+    source: I64 = 0
+    kind: I32 = 0
+    receiver: I64 = 0
+    command: I32 = 0
+}
+
+unsafe var listeners: Array[Listener,256] = Array.Zero()
+unsafe var serial: USize = 0
+
+fun ListenerIndex(signal: Signal, target: Callable) -> I64 {
+    for i in 0..listeners.Len() {
+        let entry = listeners[i]
+        if entry.ticket != 0 && entry.source == signal.source && entry.kind == signal.kind &&
+           entry.receiver == target.receiver.id && entry.command == target.command { return i }
+    }
+    -1
+}
+
+fun Reserve(signal: Signal, target: Callable) -> I64 {
+    for _ in 0..listeners.Len() {
+        serial += 1
+        let i = (serial & 255) as I64
+        if serial != 0 && listeners[i].ticket == 0 {
+            listeners[i] = Listener{ ticket:serial; source:signal.source; kind:signal.kind; receiver:target.receiver.id; command:target.command }
+            return i
+        }
+    }
+    -1
+}
+
+fun Expire(ticket: USize) {
+    let i = (ticket & 255) as I64
+    if listeners[i].ticket == ticket { listeners[i] = Listener{} }
+}
+
+fun Active(ticket: USize) -> U8 {
+    let entry = listeners[(ticket & 255) as I64]
+    if ticket == 0 || entry.ticket != ticket || Resolve(entry.source) == 0 || Resolve(entry.receiver) == 0 { return 0 }
+    1
+}
+
+// 宿主重开时先移除上一局的连接。令牌校验也会拦截引擎暂时持有的旧 Callable。
+pub fun ResetConnections(receiver: Node) {
+    if receiver.id != 0 { ClearConnections(receiver.id) }
+}
+
+fun ClearConnections(receiver: I64) {
+    for i in 0..listeners.Len() {
+        let item = listeners[i]
+        if item.ticket == 0 || (receiver != 0 && item.receiver != receiver) { continue }
+        let target = Callable.New(Node{ id:item.receiver },item.command)
+        _ = SignalOp(Signal{ source:item.source; kind:item.kind },target,3)
+        Expire(item.ticket)
+    }
+}
+
+fun Notify(ticket: USize, args: *USize, n: I64, result: USize, err: *CallError) {
+    err.error = 0
+    if Active(ticket) == 0 || n < 0 || n > 1 { return }
+    let entry = listeners[(ticket & 255) as I64]
+    var payload: I64 = 0
+    if n == 1 {
+        let kind = Kind(args[0])
+        if kind == 1 {
+            let get = F_get_variant_to_type_constructor()
+            let read = get(1) as ffi.CFunc[(*U8,USize) -> Unit]
+            var flag: U8 = 0
+            read(&flag,args[0])
+            payload = flag as I64
+        } else if kind == 24 {
+            let id = F_variant_get_object_instance_id()
+            payload = id(args[0])
+            if !ValidNode(payload, TYPE_NODE) { return }
+        } else { return }
+    }
+    _ = SendCommand(entry.receiver,entry.command,payload)
+}
+
+fun HostReceiver(id: I64) -> USize {
+    if !registered { return 0 }
+    let obj = Resolve(id)
+    if obj == 0 { return 0 }
+    var key = (&className) as USize
+    var ok: U8 = 0
+    Invoke(methods[OP_OBJECT_IS_CLASS],obj,(&key) as USize,(&ok) as USize)
+    if ok != 0 { obj } else { 0 }
+}
+
+fun SendCommand(id: I64, command: I32, payload: I64) -> Bool {
+    var receiver = HostReceiver(id)
+    if receiver == 0 || command <= 0 { return false }
+    var object: Array[USize,3] = Array.Zero()
+    let wrap = F_get_variant_from_type_constructor()
+    let pack = wrap(24) as ffi.CFunc[(USize,*USize) -> Unit]
+    pack(object.AsPtr() as USize,&receiver)
+    var op: Array[USize,3] = Array.Zero()
+    var first: Array[USize,3] = Array.Zero()
+    var second: Array[USize,3] = Array.Zero()
+    ReturnInt(op.AsPtr() as USize,command as I64)
+    ReturnInt(first.AsPtr() as USize,payload)
+    ReturnInt(second.AsPtr() as USize,0)
+    var args: Array[USize,3] = [op.AsPtr() as USize,first.AsPtr() as USize,second.AsPtr() as USize]
+    var key: USize = 0
+    NewName(&key,ffi.CStr("dispatch"))
+    var err = CallError{}
+    var output: Array[USize,3] = Array.Zero()
+    let call = F_variant_call()
+    call(object.AsPtr() as USize,&key,args.AsPtr() as USize,3,output.AsPtr() as USize,&err)
+    let destroy = F_variant_destroy()
+    destroy(output.AsPtr() as USize)
+    destroy(object.AsPtr() as USize)
+    Destroy(21,&key)
+    err.error == 0
+}
+
+fun SignalOp(signal: Signal, target: Callable, action: I32) -> Bool {
+    if !registered || target.command <= 0 || signal.kind <= 0 || signal.kind as I64 >= signals.Len() { return false }
+    let source = AsClass(Resolve(signal.source),tags[signalTypes[signal.kind]])
+    if source == 0 || HostReceiver(target.receiver.id) == 0 { return false }
+    var i = ListenerIndex(signal,target)
+    if action == 1 {
+        if i >= 0 { return false }
+        i = Reserve(signal,target)
+    }
+    if i < 0 { return false }
+    let ticket = listeners[i].ticket
+    var info = CallableInfo{
+        callable_userdata:ticket
+        token:library
+        object_id:target.receiver.id as U64
+        call_func:ffi.CFunc.Of(Notify).Addr() as USize
+        is_valid_func:ffi.CFunc.Of(Active).Addr() as USize
+    }
+    // 临时的查询句柄不拥有令牌，只有最初连接的 Callable 可以释放它。
+    if action == 1 { info.free_func = ffi.CFunc.Of(Expire).Addr() as USize }
+    var value: Array[USize,2] = Array.Zero()
+    let create = F_callable_custom_create2()
+    create(value.AsPtr() as USize,&info)
+    var flags: I64 = 0
+    var args: Array[USize,3] = [(&signals[signal.kind]) as USize,value.AsPtr() as USize,(&flags) as USize]
+    var ok = false
+    if action == 1 {
+        var error: I64 = 0
+        Invoke(methods[OP_OBJECT_CONNECT],source,args.AsPtr() as USize,(&error) as USize)
+        ok = error == 0
+    } else {
+        var connected: U8 = 0
+        Invoke(methods[OP_OBJECT_IS_CONNECTED],source,args.AsPtr() as USize,(&connected) as USize)
+        ok = connected != 0
+        if ok && action == 3 {
+            Invoke(methods[OP_OBJECT_DISCONNECT],source,args.AsPtr() as USize,0)
+            Expire(ticket)
+        }
+    }
+    Destroy(25,value.AsPtr())
+    ok
+}

@@ -10,21 +10,11 @@ unsafe var parentName: USize = 0
 unsafe var makeState: USize = 0
 unsafe var dropState: USize = 0
 unsafe var registered: Bool = false
-unsafe var notifyBind: USize = 0
-unsafe var pathBind: USize = 0
-unsafe var positionBind: USize = 0
-unsafe var textBind: USize = 0
-unsafe var visibleBind: USize = 0
-unsafe var disabledBind: USize = 0
-unsafe var canvasTag: USize = 0
-unsafe var buttonTag: USize = 0
 unsafe var bytesSize: USize = 0
 unsafe var wordsResize: USize = 0
-unsafe var labelTag: USize = 0
-unsafe var node2dTag: USize = 0
 
 pub unsafe fun Start(proc: USize, lib: USize) -> Bool {
-    if proc == 0 || lib == 0 || library != 0 || !CheckLayout() { return false }
+    if proc == 0 || lib == 0 || library != 0 || !CheckLayout() || !CheckValueLayout() { return false }
     if !LoadInterface(proc) { return false }
     let readVersion = F_get_godot_version2()
     var v = EngineVersion{}
@@ -75,7 +65,7 @@ fun Construct(data: USize, post: U8) -> USize {
         var what: I64 = 0
         var reversed: U8 = 0
         var args: Array[USize, 2] = [(&what) as USize, (&reversed) as USize]
-        Invoke(notifyBind, obj, args.AsPtr() as USize, 0)
+        Invoke(methods[OP_OBJECT_NOTIFICATION], obj, args.AsPtr() as USize, 0)
     }
     obj
 }
@@ -89,48 +79,19 @@ pub unsafe fun Register(callback: USize, readFrame: USize, createState: USize, f
     if registered || library == 0 || callback == 0 || readFrame == 0 || createState == 0 || freeState == 0 { return false }
     makeState = createState
     dropState = freeState
-    var objectName: USize = 0
-    var labelName: USize = 0
-    var node2dName: USize = 0
-    var canvasName: USize = 0
-    var baseButtonName: USize = 0
-    var buttonName: USize = 0
     var sizeName: USize = 0
     var resizeName: USize = 0
-    NewName(&objectName, ffi.CStr("Object"))
-    NewName(&labelName, ffi.CStr("Label"))
-    NewName(&node2dName, ffi.CStr("Node2D"))
-    NewName(&canvasName, ffi.CStr("CanvasItem"))
-    NewName(&baseButtonName, ffi.CStr("BaseButton"))
-    NewName(&buttonName, ffi.CStr("Button"))
     NewName(&sizeName, ffi.CStr("size"))
     NewName(&resizeName, ffi.CStr("resize"))
     NewName(&parentName, ffi.CStr("Node"))
     NewName(&className, ffi.CStr("LinHost"))
-    let tag = F_classdb_get_class_tag()
-    labelTag = tag(&labelName)
-    node2dTag = tag(&node2dName)
-    buttonTag = tag(&buttonName)
-    canvasTag = tag(&canvasName)
-    visibleBind = Method(&canvasName, ffi.CStr("set_visible"), HASH_CANVASITEM_SET_VISIBLE)
-    disabledBind = Method(&baseButtonName, ffi.CStr("set_disabled"), HASH_BASEBUTTON_SET_DISABLED)
-    notifyBind = Method(&objectName, ffi.CStr("notification"), HASH_OBJECT_NOTIFICATION)
-    pathBind = Method(&parentName, ffi.CStr("get_node_or_null"), HASH_NODE_GET_NODE_OR_NULL)
-    textBind = Method(&labelName, ffi.CStr("set_text"), HASH_LABEL_SET_TEXT)
-    positionBind = Method(&node2dName, ffi.CStr("set_position"), HASH_NODE2D_SET_POSITION)
     let builtin = F_variant_get_ptr_builtin_method()
     bytesSize = builtin(29, &sizeName, HASH_PACKEDBYTEARRAY_SIZE)
     wordsResize = builtin(30, &resizeName, HASH_PACKEDINT32ARRAY_RESIZE)
-    Destroy(21, &objectName)
-    Destroy(21, &labelName)
-    Destroy(21, &node2dName)
-    Destroy(21, &buttonName)
-    Destroy(21, &baseButtonName)
-    Destroy(21, &canvasName)
     Destroy(21, &sizeName)
     Destroy(21, &resizeName)
-    let invalidFlags = buttonTag == 0 || canvasTag == 0 || visibleBind == 0 || disabledBind == 0
-    if invalidFlags || labelTag == 0 || node2dTag == 0 || notifyBind == 0 || pathBind == 0 || textBind == 0 || positionBind == 0 || bytesSize == 0 || wordsResize == 0 {
+    if bytesSize == 0 || wordsResize == 0 || !LoadTables() {
+        ClearTables()
         Destroy(21, &className)
         Destroy(21, &parentName)
         return false
@@ -171,6 +132,9 @@ pub unsafe fun Register(callback: USize, readFrame: USize, createState: USize, f
 
 pub fun Stop() {
     if registered {
+        ClearConnections(0)
+        ClearResources()
+        ClearTables()
         let drop = F_classdb_unregister_extension_class()
         drop(library, &className)
         Destroy(21, &className)
