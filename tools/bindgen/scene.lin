@@ -1,0 +1,85 @@
+//! 声明类和完整签名共同决定绑定，避免同名的 set_position 相互覆盖。
+import std.json
+import std.strings
+
+struct MethodSpec {
+    owner: String
+    name: String
+    params: String
+    result: String
+    builtin: Bool = false
+    method: String = ""
+    adapter: String = ""
+}
+
+fun Methods() -> List[MethodSpec] {
+    [
+        MethodSpec{ owner:"Object"; name:"notification"; params:"int,bool"; result:"void" },
+        MethodSpec{ owner:"Node"; name:"get_node_or_null"; params:"NodePath"; result:"Node" },
+        MethodSpec{ owner:"Node2D"; name:"set_position"; params:"Vector2"; result:"void"; method:"SetPosition(self, x: I32, y: I32)"; adapter:"Move(self.id, x, y)" },
+        MethodSpec{ owner:"CanvasItem"; name:"set_visible"; params:"bool"; result:"void"; method:"SetVisible(self, value: Bool)"; adapter:"SetFlag(self.id, 1, value)" },
+        MethodSpec{ owner:"BaseButton"; name:"set_disabled"; params:"bool"; result:"void"; method:"SetDisabled(self, value: Bool)"; adapter:"SetFlag(self.id, 2, value)" },
+        MethodSpec{ owner:"Label"; name:"set_text"; params:"String"; result:"void"; method:"SetTextUtf8(self, data: *U8, size: I64)"; adapter:"size >= 0 && WriteLabel(self.id, data, size)" },
+        MethodSpec{ owner:"PackedByteArray"; name:"size"; params:""; result:"int"; builtin:true },
+        MethodSpec{ owner:"PackedInt32Array"; name:"resize"; params:"int"; result:"int"; builtin:true }
+    ]
+}
+
+fun Hashes(api: ^json.JsonValue) -> String {
+    let out = StringBuilder.New()
+    for spec in Methods() {
+        let group = if spec.builtin { "builtin_classes" } else { "classes" }
+        let cls = Named(api.Get(group),spec.owner)
+        let method = Named(cls.Get("methods"),spec.name)
+        let params: List[String] = []
+        for arg in Rows(method.Get("arguments")) { params.Push(Field(arg,"type")) }
+        var ret = if spec.builtin { Field(method,"return_type") } else { Field(method.Get("return_value"),"type") }
+        if ret == "" { ret = "void" }
+        let hash = Number(method, "hash")
+        let valid = hash >= 0 && method.Get("is_vararg").Stringify() == "false" && method.Get("is_static").Stringify() == "false"
+        Require(valid && ret == spec.result && String.Join(params,",") == spec.params, "Invalid method: " + spec.owner + "." + spec.name)
+        out.Append("const HASH_" + spec.owner.ToUpper() + "_" + spec.name.ToUpper() + ": I64 = " + hash.ToString() + "\n")
+    }
+    out.Build()
+}
+
+fun Scene(api: ^json.JsonValue) -> String {
+    let out = StringBuilder.New()
+    let classes = api.Get("classes")
+    let targets = ["Label", "Node2D", "Button"]
+    out.Append(HEADER + "@file:Unsafe\n\npub struct Node {\n    pub id: I64\n}\n")
+    for name in targets { out.Append("\npub struct " + name + " {\n    pub id: I64\n}\n") }
+    out.Append("\ndef Node {\n")
+    for i in 0..targets.Len() {
+        let name = targets[i]
+        out.Append("    pub unsafe fun Get" + name + "Utf8(self, data: *U8, size: I64) -> " + name + " {\n")
+        out.Append("        if self.id == 0 || size < 0 { return " + name + "{ id: 0 } }\n")
+        out.Append("        " + name + "{ id: Lookup(self.id, data, size, " + (i+1).ToString() + ") }\n    }\n")
+        out.Append("    @When(BuildTarget.HAS_GC)\n    pub fun Get" + name + "(self, path: String) -> " + name + " {\n")
+        out.Append("        pin (path) { return self.Get" + name + "Utf8(path.AsPtr(), path.Len()) }\n    }\n")
+    }
+    out.Append("}\n")
+    for name in targets {
+        let ancestors: Set[String] = Set.New()
+        var cls = name
+        for cls != "" {
+            Require(!ancestors.Has(cls), "Cyclic inheritance: " + cls)
+            ancestors.Add(cls)
+            cls = Field(Named(classes, cls),"inherits")
+        }
+        Require(ancestors.Has("Node"), name + " must inherit Node")
+        out.Append("\ndef " + name + " {\n")
+        for spec in Methods() {
+            if spec.method == "" || !ancestors.Has(spec.owner) { continue }
+            let raw = spec.name == "set_text"
+            let access = if raw { "pub unsafe fun " } else { "pub fun " }
+            out.Append("    " + access + spec.method + " -> Bool {\n        self.id != 0 && " + spec.adapter + "\n    }\n")
+            if raw {
+                out.Append("    @When(BuildTarget.HAS_GC)\n    pub fun SetText(self, value: String) -> Bool {\n")
+                out.Append("        pin (value) { return self.SetTextUtf8(value.AsPtr(), value.Len()) }\n    }\n")
+            }
+        }
+        out.Append("}\n")
+    }
+    out.Build()
+}

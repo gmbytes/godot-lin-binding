@@ -1,0 +1,28 @@
+@file:NoGC
+import godot
+import std.ffi
+
+unsafe var label = godot.Label{ id: 0 }
+unsafe var ship = godot.Node2D{ id: 0 }
+unsafe var button = godot.Button{ id: 0 }
+
+pub fun Bind(id: I64) -> Bool {
+    let node = godot.Node{ id: id }
+    unsafe {
+        label = node.GetLabelUtf8(ffi.CStr("../Label") as *U8, 8)
+        ship = node.GetNode2DUtf8(ffi.CStr("../Ship") as *U8, 7)
+        button = node.GetButtonUtf8(ffi.CStr("../Button") as *U8, 9)
+        label.id != 0 && ship.id != 0 && button.id != 0
+    }
+}
+
+pub fun MoveShip(x: I32,y: I32) -> Bool {
+    unsafe { ship.SetPosition(x,y) }
+}
+
+pub fun Present(x: I32,y: I32) -> Bool {
+    unsafe {
+        label.SetTextUtf8(ffi.CStr("测试 ✓") as *U8, 10) && label.SetVisible(true) && ship.SetPosition(x,y) &&
+        ship.SetVisible(false) && button.SetVisible(true) && button.SetDisabled(true)
+    }
+}

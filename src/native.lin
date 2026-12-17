@@ -1,0 +1,229 @@
+@file:When(BuildTarget.ARCH != .Wasm32)
+@file:NoGC
+// 主线程缓存引擎提供的函数和方法地址。场景对象只保留实例 ID。
+@file:Unsafe
+import std.ffi
+
+unsafe var library: USize = 0
+unsafe var className: USize = 0
+unsafe var parentName: USize = 0
+unsafe var makeState: USize = 0
+unsafe var dropState: USize = 0
+unsafe var registered: Bool = false
+unsafe var notifyBind: USize = 0
+unsafe var pathBind: USize = 0
+unsafe var positionBind: USize = 0
+unsafe var textBind: USize = 0
+unsafe var visibleBind: USize = 0
+unsafe var disabledBind: USize = 0
+unsafe var canvasTag: USize = 0
+unsafe var buttonTag: USize = 0
+unsafe var bytesSize: USize = 0
+unsafe var wordsResize: USize = 0
+unsafe var labelTag: USize = 0
+unsafe var node2dTag: USize = 0
+
+pub unsafe fun Start(proc: USize, lib: USize) -> Bool {
+    if proc == 0 || lib == 0 || library != 0 || !CheckLayout() { return false }
+    if !LoadInterface(proc) { return false }
+    let readVersion = F_get_godot_version2()
+    var v = EngineVersion{}
+    readVersion(&v)
+    if v.major != 4 || v.minor != 8 {
+        ClearInterface()
+        return false
+    }
+    library = lib
+    true
+}
+
+fun NewName(dest: *USize, name: *ffi.CChar) {
+    let ctor = F_string_name_new_with_utf8_chars()
+    ctor(dest, name)
+}
+
+fun Destroy(kind: I32, value: *USize) {
+    let getDtor = F_variant_get_ptr_destructor()
+    let dtor = getDtor(kind) as ffi.CFunc[(*USize) -> Unit]
+    dtor(value)
+}
+
+fun Method(owner: *USize, name: *ffi.CChar, hash: I64) -> USize {
+    var key: USize = 0
+    NewName(&key, name)
+    let bind = F_classdb_get_method_bind()
+    let result = bind(owner, &key, hash)
+    Destroy(21, &key)
+    result
+}
+
+fun Invoke(method: USize, instance: USize, args: USize, result: USize) {
+    let call = F_object_method_bind_ptrcall()
+    call(method, instance, args, result)
+}
+
+fun Construct(data: USize, post: U8) -> USize {
+    let create = F_classdb_construct_object3()
+    let bind = F_object_set_instance()
+    let obj = create(&parentName)
+    if obj == 0 { return 0 }
+    // 宿主提供不透明句柄，绑定只负责交还。
+    let allocate = makeState as ffi.CFunc[(I64) -> USize]
+    let handle = allocate(InstanceId(obj))
+    bind(obj, &className, handle)
+    if post != 0 {
+        var what: I64 = 0
+        var reversed: U8 = 0
+        var args: Array[USize, 2] = [(&what) as USize, (&reversed) as USize]
+        Invoke(notifyBind, obj, args.AsPtr() as USize, 0)
+    }
+    obj
+}
+
+fun Release(data: USize, instance: USize) {
+    let release = dropState as ffi.CFunc[(USize) -> Unit]
+    release(instance)
+}
+
+pub unsafe fun Register(callback: USize, readFrame: USize, createState: USize, freeState: USize) -> Bool {
+    if registered || library == 0 || callback == 0 || readFrame == 0 || createState == 0 || freeState == 0 { return false }
+    makeState = createState
+    dropState = freeState
+    var objectName: USize = 0
+    var labelName: USize = 0
+    var node2dName: USize = 0
+    var canvasName: USize = 0
+    var baseButtonName: USize = 0
+    var buttonName: USize = 0
+    var sizeName: USize = 0
+    var resizeName: USize = 0
+    NewName(&objectName, ffi.CStr("Object"))
+    NewName(&labelName, ffi.CStr("Label"))
+    NewName(&node2dName, ffi.CStr("Node2D"))
+    NewName(&canvasName, ffi.CStr("CanvasItem"))
+    NewName(&baseButtonName, ffi.CStr("BaseButton"))
+    NewName(&buttonName, ffi.CStr("Button"))
+    NewName(&sizeName, ffi.CStr("size"))
+    NewName(&resizeName, ffi.CStr("resize"))
+    NewName(&parentName, ffi.CStr("Node"))
+    NewName(&className, ffi.CStr("LinHost"))
+    let tag = F_classdb_get_class_tag()
+    labelTag = tag(&labelName)
+    node2dTag = tag(&node2dName)
+    buttonTag = tag(&buttonName)
+    canvasTag = tag(&canvasName)
+    visibleBind = Method(&canvasName, ffi.CStr("set_visible"), HASH_CANVASITEM_SET_VISIBLE)
+    disabledBind = Method(&baseButtonName, ffi.CStr("set_disabled"), HASH_BASEBUTTON_SET_DISABLED)
+    notifyBind = Method(&objectName, ffi.CStr("notification"), HASH_OBJECT_NOTIFICATION)
+    pathBind = Method(&parentName, ffi.CStr("get_node_or_null"), HASH_NODE_GET_NODE_OR_NULL)
+    textBind = Method(&labelName, ffi.CStr("set_text"), HASH_LABEL_SET_TEXT)
+    positionBind = Method(&node2dName, ffi.CStr("set_position"), HASH_NODE2D_SET_POSITION)
+    let builtin = F_variant_get_ptr_builtin_method()
+    bytesSize = builtin(29, &sizeName, HASH_PACKEDBYTEARRAY_SIZE)
+    wordsResize = builtin(30, &resizeName, HASH_PACKEDINT32ARRAY_RESIZE)
+    Destroy(21, &objectName)
+    Destroy(21, &labelName)
+    Destroy(21, &node2dName)
+    Destroy(21, &buttonName)
+    Destroy(21, &baseButtonName)
+    Destroy(21, &canvasName)
+    Destroy(21, &sizeName)
+    Destroy(21, &resizeName)
+    let invalidFlags = buttonTag == 0 || canvasTag == 0 || visibleBind == 0 || disabledBind == 0
+    if invalidFlags || labelTag == 0 || node2dTag == 0 || notifyBind == 0 || pathBind == 0 || textBind == 0 || positionBind == 0 || bytesSize == 0 || wordsResize == 0 {
+        Destroy(21, &className)
+        Destroy(21, &parentName)
+        return false
+    }
+    var info = ClassInfo{
+        is_exposed: 1
+        create_instance_func: ffi.CFunc.Of(Construct).Addr() as USize
+        free_instance_func: ffi.CFunc.Of(Release).Addr() as USize
+    }
+    let addClass = F_classdb_register_extension_class6()
+    addClass(library, &className, &parentName, &info)
+    var key: USize = 0
+    NewName(&key, ffi.CStr("dispatch"))
+    // 参数由宿主回调解释。
+    var empty: USize = 0
+    let emptyPtr = (&empty) as USize
+    var ret = PropertyInfo{ kind: 2; usage: 6; name: emptyPtr; class_name: emptyPtr; hint_string: emptyPtr }
+    var method = MethodInfo{
+        name: (&key) as USize
+        call_func: callback
+        method_flags: 17
+        has_return_value: 1
+        return_value_info: (&ret) as USize
+    }
+    let addMethod = F_classdb_register_extension_class_method()
+    addMethod(library, &className, &method)
+    Destroy(21, &key)
+    NewName(&key, ffi.CStr("snapshot"))
+    ret.kind = 30
+    method.call_func = readFrame
+    method.name = (&key) as USize
+    method.return_value_info = (&ret) as USize
+    addMethod(library, &className, &method)
+    Destroy(21, &key)
+    registered = true
+    true
+}
+
+pub fun Stop() {
+    if registered {
+        let drop = F_classdb_unregister_extension_class()
+        drop(library, &className)
+        Destroy(21, &className)
+        Destroy(21, &parentName)
+    }
+    makeState = 0
+    dropState = 0
+    registered = false
+    library = 0
+    ClearInterface()
+}
+
+pub unsafe fun Kind(v: USize) -> I32 {
+    let kind = F_variant_get_type()
+    kind(v)
+}
+
+pub unsafe fun IntValue(v: USize) -> I64 {
+    let make = F_get_variant_to_type_constructor()
+    let read = make(2) as ffi.CFunc[(*I64, USize) -> Unit]
+    var result: I64 = 0
+    read(&result, v)
+    result
+}
+
+pub unsafe fun ReturnInt(dest: USize, value: I64) {
+    let make = F_get_variant_from_type_constructor()
+    let write = make(2) as ffi.CFunc[(USize, *I64) -> Unit]
+    var n = value
+    write(dest, &n)
+}
+
+// 参数只在本次调用中借用。结果数据由 Godot 持有。
+pub unsafe fun ReturnWords(dest: USize, words: *I32, size: I64) {
+    let getCtor = F_variant_get_ptr_constructor()
+    let init = getCtor(30,0) as ffi.CFunc[(*USize, USize) -> Unit]
+    var array: Array[USize,2] = Array.Zero()
+    let p = array.AsPtr()
+    init(p,0)
+    var count = if size >= 0 && size <= 2147483647 { size } else { 0 }
+    if count > 0 {
+        let resize = wordsResize as ffi.CFunc[(*USize,*USize,*I64,I32) -> Unit]
+        var arg = (&count) as USize
+        var failed: I64 = 0
+        resize(p,&arg,&failed,1)
+        if failed == 0 {
+            let first = F_packed_int32_array_operator_index()
+            let buffer = first(p as USize,0)
+            for i in 0..count { buffer[i] = words[i] }
+        }
+    }
+    let make = F_get_variant_from_type_constructor()
+    let write = make(30) as ffi.CFunc[(USize,*USize) -> Unit]
+    write(dest,p)
+    Destroy(30,p)
+}

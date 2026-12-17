@@ -1,0 +1,99 @@
+@file:When(BuildTarget.ARCH != .Wasm32)
+@file:NoGC
+// 按实例 ID 查找并校验对象，避免跨帧缓存场景指针。
+@file:Unsafe
+import std.ffi
+
+fun InstanceId(obj: USize) -> I64 {
+    let id = F_object_get_instance_id()
+    id(obj)
+}
+
+fun Resolve(id: I64) -> USize {
+    if !registered || id == 0 { return 0 }
+    let find = F_object_get_instance_from_id()
+    find(id)
+}
+
+fun NewString(s: *USize, data: *U8, size: I64) -> Bool {
+    let ctor = F_string_new_with_utf8_chars_and_len2()
+    ctor(s, data as *ffi.CChar, size) == 0
+}
+
+fun AsClass(obj: USize, tag: USize) -> USize {
+    if obj == 0 { return 0 }
+    let check = F_object_cast_to()
+    check(obj, tag)
+}
+
+fun Lookup(owner: I64, data: *U8, size: I64, kind: I32) -> I64 {
+    let obj = Resolve(owner)
+    if obj == 0 { return 0 }
+    var name: USize = 0
+    if !NewString(&name, data, size) { return 0 }
+    let getCtor = F_variant_get_ptr_constructor()
+    let makePath = getCtor(22, 2) as ffi.CFunc[(*USize, *USize) -> Unit]
+    var nodePath: USize = 0
+    var arg = (&name) as USize
+    makePath(&nodePath, &arg)
+    var dest: USize = 0
+    arg = (&nodePath) as USize
+    Invoke(pathBind, obj, (&arg) as USize, (&dest) as USize)
+    Destroy(22, &nodePath)
+    Destroy(4, &name)
+    let tag = if kind == 1 { labelTag } else if kind == 2 { node2dTag } else { buttonTag }
+    if AsClass(dest, tag) == 0 { return 0 }
+    InstanceId(dest)
+}
+
+fun WriteLabel(id: I64, data: *U8, size: I64) -> Bool {
+    let obj = AsClass(Resolve(id), labelTag)
+    if obj == 0 { return false }
+    var text: USize = 0
+    if !NewString(&text, data, size) { return false }
+    var arg = (&text) as USize
+    Invoke(textBind, obj, (&arg) as USize, 0)
+    Destroy(4, &text)
+    true
+}
+
+fun Move(id: I64, x: I32, y: I32) -> Bool {
+    let obj = AsClass(Resolve(id), node2dTag)
+    if obj == 0 { return false }
+    var point: Array[F32, 2] = [x as F32, y as F32]
+    var arg = point.AsPtr() as USize
+    Invoke(positionBind, obj, (&arg) as USize, 0)
+    true
+}
+
+fun SetFlag(id: I64, key: I32, value: Bool) -> Bool {
+    if key != 1 && key != 2 { return false }
+    let tag = if key == 1 { canvasTag } else { buttonTag }
+    let obj = AsClass(Resolve(id), tag)
+    if obj == 0 { return false }
+    let method = if key == 1 { visibleBind } else { disabledBind }
+    var flag: U8 = if value { 1 } else { 0 }
+    var arg = (&flag) as USize
+    Invoke(method, obj, (&arg) as USize, 0)
+    true
+}
+
+// 不接管 Godot 内存。读取者必须在原 Variant 有效期间立即使用或复制。
+pub struct ByteView {
+    pub data: USize = 0
+    pub size: I64 = 0
+}
+
+pub unsafe fun BorrowBytes(v: USize, limit: I64) -> ?ByteView {
+    if v == 0 || limit < 0 || Kind(v) != 29 { return .None }
+    let getter = F_variant_get_ptr_internal_getter()
+    let bytes = getter(29) as ffi.CFunc[(USize) -> USize]
+    let array = bytes(v)
+    let size = bytesSize as ffi.CFunc[(USize, USize, *I64, I32) -> Unit]
+    var n: I64 = 0
+    size(array, 0, &n, 0)
+    if n < 0 || n > limit { return .None }
+    if n == 0 { return .Some(ByteView{}) }
+    let first = F_packed_byte_array_operator_index_const()
+    .Some(ByteView{ data: first(array,0) as USize; size: n })
+}

@@ -1,0 +1,35 @@
+@file:When(BuildTarget.IS_TEST)
+import std.json
+import std.testing
+
+@Test
+fun TestAlignment(t: ^testing.Test) {
+    t.Equal(Align(4,8),8)
+    t.Equal(Align(8,8),8)
+    t.Equal(Align(11,4),12)
+    t.Equal(Align(3,1),3)
+}
+
+@Test
+fun TestAbiTypes(t: ^testing.Test) {
+    let types = json.JsonValue.Parse("[{\"name\":\"GDExtensionBool\",\"kind\":\"alias\",\"type\":\"uint8_t\"},{\"name\":\"Type\",\"kind\":\"enum\"}]")
+    t.Equal(Scalar(types,"GDExtensionBool"), "U8")
+    t.Equal(Scalar(types,"Type"), "I32")
+    t.Equal(Param(types,"const uint8_t*"), "*U8")
+    t.Equal(Param(types,"GDExtensionGodotVersion2*"), "*EngineVersion")
+}
+
+@Test
+fun TestUniqueSymbols(t: ^testing.Test) {
+    let seen: Set[String] = Set.New()
+    for name in Functions() {
+        t.Assert(!seen.Has(name), name)
+        seen.Add(name)
+    }
+    for spec in Methods() {
+        let name = spec.owner + "." + spec.name
+        t.Assert(!seen.Has(name),name)
+        seen.Add(name)
+    }
+    t.Assert(seen.Has("classdb_get_method_bind") && seen.Has("object_method_bind_ptrcall"), "Native API")
+}

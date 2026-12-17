@@ -1,0 +1,67 @@
+@file:When(BuildTarget.ARCH != .Wasm32)
+@file:NoGC
+@file:Unsafe
+import godot
+import std.ffi
+
+unsafe var live: I64 = 0
+
+fun Allocate(id: I64) -> USize {
+    live += 1
+    id as USize
+}
+
+fun Free(id: USize) {
+    if id != 0 { live -= 1 }
+}
+
+fun Run(id: USize, args: *USize, n: I64) -> I64 {
+    if n < 1 || godot.Kind(args[0]) != 2 { return -11 }
+    let op = godot.IntValue(args[0])
+    if op == 0 { return if Bind(id as I64) { 1 } else { 0 } }
+    if op == 1 && n == 3 { return if Present(godot.IntValue(args[1]) as I32, godot.IntValue(args[2]) as I32) { 1 } else { 0 } }
+    if op == 2 && n == 3 { return if MoveShip(godot.IntValue(args[1]) as I32, godot.IntValue(args[2]) as I32) { 1 } else { 0 } }
+    if op == 3 { return live }
+    if op == 4 && n == 2 && godot.Kind(args[1]) == 29 {
+        if let .Some(bytes) = godot.BorrowBytes(args[1],4) {
+            if bytes.size == 0 { return 0 }
+            let data = bytes.data as *U8
+            return bytes.size * 1000 + (data[bytes.size-1] as I64)
+        }
+        return -1
+    }
+    if op == 5 {
+        let parent = godot.Node{ id: id as I64 }
+        return parent.GetLabelUtf8(ffi.CStr("../Button") as *U8, 9).id
+    }
+    -10
+}
+
+fun Dispatch(data: USize, obj: USize, args: *USize, argc: I64, result: USize, err: *godot.CallError) {
+    err.error = 0
+    godot.ReturnInt(result,Run(obj,args,argc))
+}
+
+fun Frame(data: USize, obj: USize, args: *USize, argc: I64, result: USize, err: *godot.CallError) {
+    err.error = 0
+    var values: Array[I32,3] = [42,-1,2026]
+    godot.ReturnWords(result,values.AsPtr(),3)
+}
+
+fun OnInit(data: USize, level: I32) {
+    if level != 2 { return }
+    _ = godot.Register(ffi.CFunc.Of(Dispatch).Addr() as USize, ffi.CFunc.Of(Frame).Addr() as USize, ffi.CFunc.Of(Allocate).Addr() as USize, ffi.CFunc.Of(Free).Addr() as USize)
+}
+fun OnExit(data: USize, level: I32) {
+    if level == 2 { godot.Stop() }
+}
+
+@Export("lin_godot_init")
+pub fun InitExtension(proc: USize, lib: USize, init: *godot.InitInfo) -> U8 {
+    if !godot.Start(proc, lib) { return 0 }
+    init.minimum_initialization_level = 2
+    init.userdata = 0
+    init.initialize = ffi.CFunc.Of(OnInit).Addr() as USize
+    init.deinitialize = ffi.CFunc.Of(OnExit).Addr() as USize
+    1
+}

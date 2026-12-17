@@ -1,0 +1,9 @@
+@file:When(BuildTarget.ARCH == .Wasm32)
+@file:NoGC
+@Export("lin_command")
+pub fun Command(op: I32, x: I32, y: I32) -> I32 {
+    if op == 0 { return if Bind(1) { 1 } else { 0 } }
+    if op == 1 { return if Present(x,y) { 1 } else { 0 } }
+    if op == 2 { return if MoveShip(x,y) { 1 } else { 0 } }
+    -1
+}

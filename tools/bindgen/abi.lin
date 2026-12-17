@@ -1,0 +1,140 @@
+//! 原生目标使用 Godot 单精度 64 位 ABI。未识别的字段或函数签名直接拒绝。
+import std.json
+import std.strings
+
+struct Record {
+    cName: String
+    name: String
+    size: I64
+}
+
+fun Records() -> List[Record] {
+    [
+        Record{ cName: "GDExtensionInitialization"; name: "InitInfo"; size: 32 },
+        Record{ cName: "GDExtensionGodotVersion2"; name: "EngineVersion"; size: 56 },
+        Record{ cName: "GDExtensionClassCreationInfo6"; name: "ClassInfo"; size: 160 },
+        Record{ cName: "GDExtensionClassMethodInfo"; name: "MethodInfo"; size: 88 },
+        Record{ cName: "GDExtensionPropertyInfo"; name: "PropertyInfo"; size: 48 },
+        Record{ cName: "GDExtensionCallError"; name: "CallError"; size: 12 }
+    ]
+}
+
+fun Scalar(types: ^json.JsonValue, name: String) -> String {
+    if name.EndsWith("*") { return "USize" }
+    match name {
+        "uint8_t" => "U8"
+        "int32_t" => "I32"
+        "uint32_t" => "U32"
+        "uint64_t" => "U64"
+        "int64_t" => "I64"
+        _ => {
+            let type = Named(types, name)
+            let kind = Field(type, "kind")
+            if kind == "alias" { return Scalar(types, Field(type, "type")) }
+            if kind == "enum" { return "I32" }
+            Require(kind == "handle" || kind == "function", "Unsupported C type: " + name)
+            "USize"
+        }
+    }
+}
+
+fun Align(n: I64, width: I64) -> I64 { (n + width - 1) & ~(width - 1) }
+
+fun Layout(c: ^json.JsonValue) -> String {
+    let types = c.Get("types")
+    let out = StringBuilder.New()
+    out.Append(HEADER + NATIVE)
+    let checks: List[String] = []
+    let sizes: List[String] = []
+    for rec in Records() {
+        let info = Named(types, rec.cName)
+        Require(Field(info,"kind") == "struct", rec.cName)
+        out.Append("\n@ReprC\npub struct " + rec.name + " {\n")
+        var pos = 0
+        var align = 1
+        for member in Rows(info.Get("members")) {
+            var key = Field(member, "name")
+            if key == "type" { key = "kind" }
+            if key == "string" { key = "version_string" }
+            let ty = Scalar(types, Field(member,"type"))
+            let width = if ty == "U8" { 1 } else if ty == "U32" || ty == "I32" { 4 } else { 8 }
+            if align < width { align = width }
+            pos = Align(pos,width)
+            checks.Push("    if OffsetOf[" + rec.name + "](\"" + key + "\") != " + pos.ToString() + " { return false }")
+            out.Append("    pub " + key + ": " + ty + " = 0\n")
+            pos += width
+        }
+        Require(Align(pos,align) == rec.size, "Layout changed: " + rec.cName)
+        sizes.Push("    if SizeOf[" + rec.name + "]() != " + rec.size.ToString() + " { return false }")
+        out.Append("}\n")
+    }
+    Require(checks.Len() == 58, "Unexpected field count")
+    out.Append("\npub fun CheckLayout() -> Bool {\n" + String.Join(sizes, "\n") + "\n" + String.Join(checks, "\n") + "\n    true\n}\n\n")
+    out.Build()
+}
+
+fun Functions() -> List[String] {
+    [
+        "get_godot_version2", "string_name_new_with_utf8_chars", "variant_get_ptr_destructor",
+        "classdb_get_method_bind", "object_method_bind_ptrcall", "classdb_construct_object3",
+        "object_set_instance", "classdb_get_class_tag", "variant_get_ptr_builtin_method",
+        "classdb_register_extension_class6", "classdb_register_extension_class_method",
+        "classdb_unregister_extension_class", "variant_get_type", "get_variant_to_type_constructor",
+        "get_variant_from_type_constructor", "variant_get_ptr_constructor", "packed_int32_array_operator_index",
+        "object_get_instance_id", "object_get_instance_from_id", "string_new_with_utf8_chars_and_len2",
+        "object_cast_to", "variant_get_ptr_internal_getter", "packed_byte_array_operator_index_const"
+    ]
+}
+
+// 句柄保持不透明。实例 ID 用与游戏层一致的 64 位位模式传递。
+fun Param(types: ^json.JsonValue, name: String) -> String {
+    match name {
+        "const char*" => "*ffi.CChar"
+        "int32_t*" => "*I32"
+        "const uint8_t*" => "*U8"
+        "GDObjectInstanceID" => "I64"
+        "GDExtensionGodotVersion2*" => "*EngineVersion"
+        "const GDExtensionClassCreationInfo6*" => "*ClassInfo"
+        "const GDExtensionClassMethodInfo*" => "*MethodInfo"
+        "GDExtensionConstStringNamePtr" => "*USize"
+        "GDExtensionUninitializedStringNamePtr" => "*USize"
+        "GDExtensionUninitializedStringPtr" => "*USize"
+        "void*" => "USize"
+        "const GDExtensionConstTypePtr*" => "USize"
+        _ => {
+            Require(!name.EndsWith("*"), "Unsupported C pointer: " + name)
+            Scalar(types, name)
+        }
+    }
+}
+
+fun Interface(c: ^json.JsonValue) -> String {
+    let names = Functions()
+    let types = c.Get("types")
+    let out = StringBuilder.New()
+    out.Append(HEADER + NATIVE + "@file:Unsafe\nimport std.ffi\n\n")
+    for name in names {
+        out.Append("unsafe var ptr_" + name + ": USize = 0\n")
+    }
+    out.Append("\nfun ClearInterface() {\n")
+    for name in names { out.Append("    ptr_" + name + " = 0\n") }
+    out.Append("}\n\nfun LoadInterface(proc: USize) -> Bool {\n")
+    out.Append("    let get = proc as ffi.CFunc[(*ffi.CChar) -> USize]\n")
+    for name in names {
+        out.Append("    ptr_" + name + " = get(ffi.CStr(\"" + name + "\"))\n")
+        out.Append("    if ptr_" + name + " == 0 { ClearInterface(); return false }\n")
+    }
+    out.Append("    true\n}\n")
+    for name in names {
+        let f = Named(c.Get("interface"),name)
+        let params: List[String] = []
+        for arg in Rows(f.Get("arguments")) {
+            params.Push(Param(types, Field(arg,"type")))
+        }
+        let ret = Field(f.Get("return_value"), "type")
+        let ty = if ret == "" { "Unit" } else { Param(types,ret) }
+        let signature = "ffi.CFunc[(" + String.Join(params, ", ") + ") -> " + ty + "]"
+        out.Append("\nfun F_" + name + "() -> " + signature + " {\n    ptr_" + name + " as " + signature + "\n}\n")
+    }
+    out.Build()
+}
