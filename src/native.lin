@@ -29,13 +29,13 @@ pub unsafe fun Start(proc: USize, lib: USize) -> Bool {
 
 fun NewName(dest: *USize, name: *ffi.CChar) {
     let ctor = F_string_name_new_with_utf8_chars()
-    ctor(dest, name)
+    _ = ctor(dest, name)
 }
 
 fun Destroy(kind: I32, value: *USize) {
     let getDtor = F_variant_get_ptr_destructor()
     let dtor = getDtor(kind) as ffi.CFunc[(*USize) -> Unit]
-    dtor(value)
+    _ = dtor(value)
 }
 
 fun Method(owner: *USize, name: *ffi.CChar, hash: I64) -> USize {
@@ -49,7 +49,7 @@ fun Method(owner: *USize, name: *ffi.CChar, hash: I64) -> USize {
 
 fun Invoke(method: USize, instance: USize, args: USize, result: USize) {
     let call = F_object_method_bind_ptrcall()
-    call(method, instance, args, result)
+    _ = call(method, instance, args, result)
 }
 
 fun Construct(data: USize, post: U8) -> USize {
@@ -72,7 +72,7 @@ fun Construct(data: USize, post: U8) -> USize {
 
 fun Release(data: USize, instance: USize) {
     let release = dropState as ffi.CFunc[(USize) -> Unit]
-    release(instance)
+    _ = release(instance)
 }
 
 pub unsafe fun Register(callback: USize, readFrame: USize, createState: USize, freeState: USize) -> Bool {
@@ -164,7 +164,7 @@ pub unsafe fun ReturnInt(dest: USize, value: I64) {
     let make = F_get_variant_from_type_constructor()
     let write = make(2) as ffi.CFunc[(USize, *I64) -> Unit]
     var n = value
-    write(dest, &n)
+    _ = write(dest, &n)
 }
 
 // 参数只在本次调用中借用。结果数据由 Godot 持有。

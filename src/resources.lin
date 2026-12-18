@@ -17,7 +17,7 @@ fun ResourcePtr(id: I64, kind: I32) -> USize {
 fun DropRef(index: I64) {
     tickets[index] = 0
     let set = F_ref_set_object()
-    set((&refs[index]) as USize, 0)
+    _ = set((&refs[index]) as USize, 0)
 }
 
 fun ClearResources() {
