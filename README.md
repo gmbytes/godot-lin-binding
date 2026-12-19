@@ -57,7 +57,7 @@ fun BindButton(root: godot.Node) -> Bool {
 
 ## 生成代码的无 GC 保证
 
-[lin.toml](lin.toml) 声明 `bare = true`。生成器给每份 Lin 输出写入 `@file:NoGC`，并拒绝会引入托管运行时的代码。基础场景方法都可在没有 `hosted.lin` 的情况下使用。下表的六份 Lin 文件中没有 `String` 参数、`fixed`、`HAS_GC` 分支、托管容器和捕获闭包。
+[lin.toml](lin.toml) 声明 `bare = true`。生成器给每份 Lin 输出写入 `@file:NoGC`，并拒绝会引入托管运行时的代码。基础场景方法都可在没有 `hosted.lin` 的情况下使用。下表的七份 Lin 文件中没有 `String` 参数、`fixed`、`HAS_GC` 分支、托管容器和捕获闭包。
 
 | 生成文件 | 作用 |
 |---|---|
@@ -65,9 +65,10 @@ fun BindButton(root: godot.Node) -> Bool {
 | [values.lin](src/values.lin) | 16 个按值传递的数学类型及布局检查 |
 | [codes.lin](src/codes.lin)、[tables.lin](src/tables.lin) | 类型、方法和信号编号，协议版本，原生 MethodBind 和类标签缓存 |
 | [scene.lin](src/scene.lin) | 场景句柄、继承转发、属性读写、默认参数、信号和类型转换 |
+| [routes.lin](src/routes.lin) | 原生和裸 WASM 内联方法编号。主工程 Web 使用同名的类型化方法，便于链接器剔除游戏未调用的接口 |
 | [schema.json](src/schema.json) | Web 和微信宿主读取的协议数据，不包含可执行代码 |
 
-`just nogc` 在临时目录移除手写字符串适配，逐个引用生成的场景方法、数学类型构造器和原生注册入口，禁用缓存并执行 `--bare` 编译和链接。还会检查产物中的运行时符号和 WASM 导入、导出。在主工程中可执行 `just binding-nogc`。另有 `just compat` 向六份生成的 Lin 源码副本逐一注入托管列表分配，要求编译器全部以 `SEM041` 拒绝。
+`just nogc` 在临时目录移除手写字符串适配，逐个引用生成的场景方法、数学类型构造器和原生注册入口，禁用缓存并执行 `--bare` 编译和链接。还会检查产物中的运行时符号和 WASM 导入、导出。在主工程中可执行 `just binding-nogc`。另有 `just compat` 向七份生成的 Lin 源码副本逐一注入托管列表分配，要求编译器全部以 `SEM041` 拒绝。
 
 主工程按需生成的 `*Api` 也标记 `@file:NoGC`，在有运行时的构建中可借用 Lin 字符串。无 GC 范围是 Lin 绑定层。离线 [Lin 生成器](tools/bindgen/)、游戏状态、Godot 对象、JS 和 GDScript 宿主仍可分配内存。`hosted.lin` 也受 `@file:NoGC` 约束，只有启用 Lin 运行时才参与编译，`fixed` 的借用限于同步调用。
 
@@ -91,15 +92,16 @@ fun Sync(actor: Actor, button: godot.Button, x: I32, y: I32, frame: I64, health:
 }
 ```
 
-当前配置选取 45 个类、325 个 MethodBind 签名、95 组读写属性和 26 个信号。继承转发和默认参数会产生多个 Lin 入口，不能将入口数量当作 Godot 方法数。覆盖常用 2D、UI、资源、输入、定时器、音频、物理、动画和部分 3D API，具体范围见 [profile.lin](tools/bindgen/profile.lin)。
+当前配置选取 93 个类、1,102 个 MethodBind 签名、400 组属性和 50 个信号。继承转发、默认参数和索引属性会产生多个 Lin 入口，不能将入口数量当作 Godot 方法数。通用场景配置见 [profile.lin](tools/bindgen/profile.lin)。[3D 配置](tools/bindgen/spatial.lin)列出 56 个场景与资源类，包括相机、灯光、环境、网格、材质、物理体、投射查询、骨骼、路径、导航、粒子和空间音频。照明和贴图等索引属性按 Godot 元数据生成具名入口，例如 `sun.SetLightEnergy(1.25)`、`light.SetOmniRange(6.5)` 和 `material.SetAlbedoTexture(texture)`。
 
 - **值与错误**　在 Godot 主线程调用。数值和结构体读回使用可选值，`.None` 表示失败。`false`、`0`、空文本可以是有效结果。找不到节点或类型不匹配时返回零句柄。`AsNode()` 用于向上转换，`Node.AsNode2D()` 会检查实际类型。
 - **UTF-8**　`*Utf8` 接口的长度单位是字节。调用者保证缓冲区在同步调用期间有效。`GetTextUtf8` 返回所需字节数，空间不足不写入，不补结尾零，失败返回 `-1`。`BorrowBytes` 借用 Godot Variant，跨调用的数据应由宿主复制。`ReturnWords` 写入由 Godot 管理的数组。
 - **场景树**　`New()` 或 `PackedScene.Instantiate()` 创建未挂载节点。`AddChild` 后由树管理。已挂载的节点可用 `QueueFree` 延迟释放，或先 `RemoveChild` 再 `FreeDetached`。同步释放仅允许无父节点、未入树、未排队删除的节点。不要持久化句柄。
-- **资源**　`ResourceLoader` 可加载 PackedScene、Texture2D、AudioStream 和 Mesh。一次成功加载持有一份引用。用完调用一次 `Release()`，句柄副本共享释放权。实例化后的场景独立存在。原生每个扩展、Web 每个宿主最多同时持有 128 份资源引用。
+- **资源**　`ResourceLoader.LoadBoxMeshUtf8` 等加载方法、`BoxMesh.New()` 等构造方法以及 `GetMesh()`、`GetShape()`、`GetActiveMaterial(0)` 等返回资源的方法，每次成功调用都持有一份引用，用完调用一次 `Release()`。复制或 `AsBoxMesh()` 等类型转换共享原引用。保留原句柄，以便转换失败时仍能释放。给节点设置资源后可以释放自己的引用。原生每个扩展、主工程 Web 每个宿主最多同时持有 128 份场景资源引用。参见 [3D 资源与容量用例](tests/probe/src/spatial.lin)。
+- **投射查询**　`RayCast3D.GetCollider()` 和 `ShapeCast3D.GetCollider(index)` 会校验碰撞对象。无命中或命中非节点时返回空节点。需要完整 Object、RID 或空间查询结果时在主工程使用按需生成的 API。
 - **信号**　`Connect`、`IsConnected`、`Disconnect` 使用相同的源、信号、接收者与正整数命令号。接收者必须是 `LinHost`。`Callable.Call()` 可直接触发。回调为 `dispatch(command, payload, 0)`，无参数时 payload 为 0，布尔值为 0 或 1，节点参数为当前会话的节点句柄。每个原生扩展或 Web 宿主最多 256 个同时连接。重开和释放宿主时应清理连接。
 - **原生**　通过 [Start、Register 和 Stop](src/native.lin) 初始化扩展，提供实例和回调。[节点记录](src/instances.lin)只在主线程使用。首次调用按完整实例 ID 查找并注册引擎释放回调，后续调用核对 ID 和类标签。4096 个槽位发生冲突时走 ObjectDB 查询。释放时清空对应记录，扩展卸载前解绑。游戏代码只持有 ID。见[最小扩展入口](tests/probe/src/native.lin)与[加载配置](tests/project/probe.gdextension)。
-- **Web 与微信**　集成 [bridge.js](web/bridge.js)、[scene.gd](web/scene.gd) 与 `schema.json`。`CheckProtocol()` 在启动时核对版本。`gd_move`、`gd_label` 和 `gd_flag` 返回入队状态，宿主按序执行批次。同步查询、读回及生命周期操作会先刷新之前的写入，按请求编号接收结果。每个页面一个 Lin 主实例。
+- **独立裸 WASM**　[bridge.js](web/bridge.js) 的 `install(callback, JSON.stringify(schema))` 可从完整清单读取资源类型。宿主需要保存资源引用并返回正整数句柄。[精简示例](web/scene.gd)仅传方法表，支持原有的四种资源，不包含完整 3D 资源管理。主工程通过 LinHost 接入，无需该脚本。`CheckProtocol()` 在启动时核对版本。`gd_move`、`gd_label` 和 `gd_flag` 返回入队状态，宿主按序执行批次。同步读回前会刷新之前的写入。
 
 ## 生成与验证
 
@@ -111,7 +113,7 @@ fun Sync(actor: Actor, button: godot.Button, x: I32, y: I32, frame: I64, health:
 | `just nogc` | 独立检查所有生成入口，覆盖 Windows x64 和 wasm32 |
 | `just test-web` | 执行裸 WASM、协议版本、读写顺序、UTF-8、过期与缺失回复测试 |
 | `just check` | 用 Godot 导出两份 JSON，比较所有生成物，不改动源码 |
-| `just generate` | 按当前配置重新生成六份 Lin 源码和 Web 协议数据 |
+| `just generate` | 按当前配置重新生成七份 Lin 源码和 Web 协议数据 |
 | `just compat` | 检查两次生成一致、错误签名、布局、继承和过期输出等反例 |
 | `just smoke` | 在 Windows Godot 中运行 [2D 与 UI](tests/project/main.tscn)、[动画](tests/project/enemy.tscn)和[独立 3D 场景](tests/project/stage_3d.tscn) |
 
@@ -119,6 +121,8 @@ fun Sync(actor: Actor, button: godot.Button, x: I32, y: I32, frame: I64, health:
 
 ## 主工程的跨平台检查
 
-在 [godot-lin](https://github.com/gmbytes/godot-lin) 根目录运行 `just binding-all`，对 Windows、Linux、Android x86_64 与 ARM64、macOS ARM64、iOS ARM64 和 WASM 做七目标裸构建。Windows、Linux 和 Android 游戏使用 Lin 0.16.1 的 [原生补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/native/lin_0_16_1_native.patch)，iOS 静态库使用 [Apple 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/apple/lin_0_16_1_apple.patch)。macOS 动态库使用官方编译器。`just binding-scenes` 在 Windows Godot、Chrome WebGL 2 和模拟微信宿主中运行同一组场景。交叉编译与浏览器模拟不能替代真机验收。
+在 [godot-lin](https://github.com/gmbytes/godot-lin) 根目录运行 `just binding-all`，对 Windows、Linux、Android x86_64 与 ARM64、macOS ARM64、iOS ARM64 和 WASM 做七目标裸构建。Windows、Linux 和 Android 游戏使用 Lin 0.16.1 的 [原生补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/native/lin_0_16_1_native.patch)，iOS 静态库使用 [Apple 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/apple/lin_0_16_1_apple.patch)。macOS 动态库使用官方编译器。
+
+主工程的 `just binding-scenes` 在 Windows Godot 和完整 WebGL 2 上运行 [3D 测试场景](tests/project/stage_3d.tscn)，截取完整 Web 的实帧到 `bin/reports/bindings/stage_3d.png`。精简 Web 和微信浏览器模拟检查 2D 行为及缺失 3D 类时的失败返回。交叉编译与浏览器模拟不能替代真机验收。
 
 本仓库沿用 [Apache-2.0](LICENSE) 许可。

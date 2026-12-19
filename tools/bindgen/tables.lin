@@ -5,6 +5,27 @@ import std.strings
 fun Id(name: String) -> String { "TYPE_" + name.ToUpper() }
 fun Op(m: Method) -> String { "OP_" + m.owner.ToUpper() + "_" + m.name.ToUpper() }
 
+// Ordinary fixed signatures have one static call site per declaring class.
+// The native and bare hosts inline the operation number. The game Web host
+// replaces this file with typed calls so unused 3D methods can be linked out.
+fun Route(owner: String, method: String) -> String { "Route" + owner + Pascal(method) }
+
+fun RouteSignature(owner: String, method: String) -> String {
+    "fun " + Route(owner,method) + "(id: I64, args: USize, result: USize) -> Bool"
+}
+
+fun Routes(model: List[Target]) -> String {
+    let out = StringBuilder.New()
+    out.Append(HEADER + "@file:Unsafe\n")
+    for t in model {
+        for m in t.methods {
+            if Managed(t.name,m.name) || m.result == "String" || IsResource(m.result) { continue }
+            out.Append("@Inline\n" + RouteSignature(t.name,m.name) + " { Call(id, " + Op(m) + ", args, result) }\n")
+        }
+    }
+    out.Build()
+}
+
 fun Count(model: List[Target]) -> I64 {
     var count = 0
     for t in model { count += t.methods.Len() }
@@ -62,11 +83,13 @@ fun Tables(api: ^json.JsonValue, model: List[Target]) -> String {
     out.Append("unsafe var owners: Array[I32," + methods + "] = Array.Zero()\n")
     out.Append("unsafe var signals: Array[USize," + signals + "] = Array.Zero()\n")
     out.Append("unsafe var signalTypes: Array[I32," + signals + "] = Array.Zero()\n\n")
+    out.Append("unsafe var resourceTypes: Array[Bool," + types + "] = Array.Zero()\n\n")
     out.Append("fun LoadTables() -> Bool {\n")
     var signal = 0
     for t in model {
         let ty = Id(t.name)
         out.Append("    CacheType(" + ty + ", ffi.CStr(\"" + t.name + "\"))\n")
+        if IsResource(t.name) { out.Append("    resourceTypes[" + ty + "] = true\n") }
         for m in t.methods {
             out.Append("    CacheMethod(" + ty + ", " + Op(m) + ", ffi.CStr(\"" + m.name + "\"), " + m.hash.ToString() + ")\n")
         }
@@ -89,7 +112,7 @@ fun WebSchema(model: List[Target]) -> String {
     let out = StringBuilder.New()
     out.Append("{\n  \"types\": [null,\n")
     for t in model {
-        let kind = if t.canNew { "new" } else if t.isNode { "node" } else if IsResource(t.name) { "resource" } else { "builtin" }
+        let kind = if IsResource(t.name) { "resource" } else if t.canNew { "new" } else if t.isNode { "node" } else { "builtin" }
         out.Append("    " + Quoted([t.name,kind]) + ",\n")
     }
     out.Append("  ],\n  \"methods\": [null,\n")
@@ -99,7 +122,7 @@ fun WebSchema(model: List[Target]) -> String {
                 out.Append("    null,\n")
             } else {
                 let args: List[String] = []
-                for a in m.args { args.Push(Wire(a.ty)) }
+                for a in m.args { args.Push(if a.node { "Node" } else { Wire(a.ty) }) }
                 let result = if m.nodeResult { "Node" } else { Wire(m.result) }
                 out.Append("    [\"" + t.name + "\",\"" + m.name + "\"," + Quoted(args) + ",\"" + result + "\"],\n")
             }

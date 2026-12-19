@@ -64,21 +64,13 @@ def Signal {
 
 fun Queued(id: I64) -> ?Bool {
     var result: U8 = 0
-    if !Call(id, OP_OBJECT_IS_QUEUED_FOR_DELETION, 0, (&result) as USize) { return .None }
+    if !RouteObjectIsQueuedForDeletion(id, 0, (&result) as USize) { return .None }
     .Some(result != 0)
 }
 
-def ResourceLoader {
-    pub unsafe fun LoadPackedSceneUtf8(data: *U8, size: I64) -> PackedScene {
-        PackedScene{ id: LoadResource(TYPE_PACKEDSCENE, data, size) }
-    }
-    pub unsafe fun LoadTexture2DUtf8(data: *U8, size: I64) -> Texture2D {
-        Texture2D{ id: LoadResource(TYPE_TEXTURE2D, data, size) }
-    }
-    pub unsafe fun LoadAudioStreamUtf8(data: *U8, size: I64) -> AudioStream {
-        AudioStream{ id: LoadResource(TYPE_AUDIOSTREAM, data, size) }
-    }
-    pub unsafe fun LoadMeshUtf8(data: *U8, size: I64) -> Mesh {
-        Mesh{ id: LoadResource(TYPE_MESH, data, size) }
-    }
+@When(BuildTarget.ARCH == .Wasm32)
+fun CallResource(owner: I64, op: I32, args: USize, kind: I32) -> I64 {
+    var ticket: USize = 0
+    if !Call(owner,op,args,(&ticket) as USize) { return 0 }
+    ticket as I64
 }

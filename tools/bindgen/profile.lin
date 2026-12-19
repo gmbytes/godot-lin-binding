@@ -3,12 +3,13 @@
 struct Selection {
     owner: String
     properties: String = ""
+    indexed: String = ""
     methods: String = ""
     signals: String = ""
 }
 
 fun Profile() -> List[Selection] {
-    [
+    let result = [
         Selection{ owner: "Label"; properties: "text horizontal_alignment vertical_alignment autowrap_mode visible_characters" },
         Selection{ owner: "Node2D"; properties: "position rotation rotation_degrees scale global_position"; methods: "set_transform set_global_transform translate rotate look_at to_global to_local" },
         Selection{ owner: "Button"; properties: "text flat" },
@@ -35,29 +36,28 @@ fun Profile() -> List[Selection] {
         Selection{ owner: "CharacterBody2D"; properties: "up_direction velocity"; methods: "move_and_slide is_on_floor is_on_wall is_on_ceiling get_slide_collision_count get_real_velocity" },
         Selection{ owner: "RigidBody2D"; properties: "gravity_scale linear_velocity angular_velocity"; methods: "apply_central_impulse" },
         Selection{ owner: "CollisionShape2D"; properties: "disabled" },
-        Selection{ owner: "AnimationMixer"; properties: "active"; methods: "has_animation" },
+        Selection{ owner: "AnimationMixer"; properties: "active deterministic callback_mode_process"; methods: "has_animation advance clear_caches get_root_motion_position get_root_motion_rotation get_root_motion_scale get_root_motion_position_accumulator get_root_motion_rotation_accumulator get_root_motion_scale_accumulator" },
         Selection{ owner: "AnimationPlayer"; properties: "speed_scale"; methods: "play pause stop is_playing get_current_animation_position get_current_animation_length seek" },
         Selection{ owner: "AnimatedSprite2D"; properties: "frame speed_scale flip_h"; methods: "play pause stop is_playing"; signals: "animation_finished frame_changed" },
-        Selection{ owner: "Node3D"; properties: "transform global_transform position rotation rotation_degrees quaternion scale global_position visible"; methods: "show hide rotate_x rotate_y rotate_z translate translate_object_local to_local to_global" },
-        Selection{ owner: "Camera3D"; properties: "fov near far"; methods: "make_current is_current project_ray_normal project_ray_origin unproject_position" },
-        Selection{ owner: "Sprite3D"; methods: "set_texture" },
-        Selection{ owner: "MeshInstance3D"; methods: "set_mesh" },
-        Selection{ owner: "CollisionObject3D"; properties: "collision_layer collision_mask" },
-        Selection{ owner: "Area3D"; properties: "monitoring monitorable"; signals: "body_entered body_exited area_entered area_exited" },
-        Selection{ owner: "CharacterBody3D"; properties: "up_direction velocity"; methods: "move_and_slide is_on_floor is_on_wall is_on_ceiling get_real_velocity" },
-        Selection{ owner: "RigidBody3D"; properties: "gravity_scale linear_velocity angular_velocity"; methods: "apply_central_impulse" },
-        Selection{ owner: "CollisionShape3D"; properties: "disabled" },
         Selection{ owner: "PackedScene"; methods: "can_instantiate instantiate" },
         Selection{ owner: "Texture2D"; methods: "get_width get_height get_size" },
         Selection{ owner: "AudioStream"; methods: "get_length" },
         Selection{ owner: "Mesh"; methods: "get_surface_count get_aabb" },
         Selection{ owner: "Input"; methods: "is_action_pressed is_action_just_pressed is_action_just_released get_action_strength get_axis is_key_pressed is_mouse_button_pressed" },
         Selection{ owner: "Object"; methods: "is_queued_for_deletion is_class notification connect is_connected disconnect" },
+        Selection{ owner: "RefCounted"; methods: "unreference" },
         Selection{ owner: "ResourceLoader"; methods: "load exists" }
     ]
+    for spec in SpatialProfile() { result.Push(spec) }
+    result
 }
 
-fun Resources() -> List[String] { ["PackedScene", "Texture2D", "AudioStream", "Mesh"] }
+fun Resources() -> List[String] {
+    ["PackedScene", "Texture2D", "AudioStream", "Mesh", "Material", "BaseMaterial3D",
+     "StandardMaterial3D", "PrimitiveMesh", "BoxMesh", "SphereMesh", "CapsuleMesh", "CylinderMesh",
+     "PlaneMesh", "MultiMesh", "Environment", "Shape3D", "BoxShape3D", "SphereShape3D",
+     "CapsuleShape3D", "CylinderShape3D", "Curve3D", "NavigationMesh"]
+}
 
 fun IsResource(name: String) -> Bool {
     for item in Resources() { if item == name { return true } }
@@ -67,6 +67,6 @@ fun IsResource(name: String) -> Bool {
 // 这些操作额外约束了对象所有权、参数借用或回调的生命周期。
 fun Managed(owner: String, name: String) -> Bool {
     if owner == "Object" { return name != "is_queued_for_deletion" }
-    if owner == "ResourceLoader" { return true }
+    if owner == "ResourceLoader" || owner == "RefCounted" { return true }
     owner == "Node" && (name == "get_node_or_null" || name == "add_child" || name == "remove_child")
 }

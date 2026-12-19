@@ -6,7 +6,6 @@
     Color:4, Rect2:4, Rect2i:4, Quaternion:4, Plane:4, Transform2D:6, AABB:6,
     Basis:9, Transform3D:12, Projection:16
   };
-  const resources = new Set(["Texture2D","PackedScene","Mesh","AudioStream"]);
   const encode = str => {
     // 微信环境可能没有 TextEncoder。
     if (typeof TextEncoder === "function") return new TextEncoder().encode(str);
@@ -32,6 +31,7 @@
   global.createGodotBindingHost = function(memory, decode) {
     let callback = null, schema = [], revision = 0, serial = 0, pending = null;
     let current = null, generation = 0;
+    let resources = new Set();
     function reset() {
       // 重开或更换宿主时，旧回调中的批次和未完成请求都作废。
       generation++;
@@ -71,6 +71,11 @@
     function write(type,p,value) {
       if (type === "void") return 1;
       const view = new DataView(memory());
+      if (resources.has(type)) {
+        if (!Number.isInteger(value) || value <= 0 || value > 0x7fffffff) return 0;
+        view.setUint32(p,value,true);
+        return 1;
+      }
       switch (type) {
         case "bool": view.setUint8(p,value ? 1 : 0); break;
         case "int":
@@ -106,9 +111,14 @@
       reset,
       install(cb, methods, version) {
         reset();
+        const api = JSON.parse(methods);
+        // The minimal sample supplies just its method table. Hosts with 3D
+        // resource tickets supply the complete generated manifest.
+        schema = Array.isArray(api) ? api : api.methods;
+        resources = new Set(Array.isArray(api) ? ["Texture2D","PackedScene","Mesh","AudioStream"] :
+          api.types.filter(row => row && row[1] === "resource").map(row => row[0]));
+        revision = Number(Array.isArray(api) ? version : api.revision);
         callback = cb;
-        revision = Number(version);
-        schema = JSON.parse(methods);
       },
       reply(id,json) {
         if (!pending || id !== pending.id || pending.result !== null) return false;

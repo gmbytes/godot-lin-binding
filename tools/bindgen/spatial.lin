@@ -1,0 +1,84 @@
+//! 3D 场景直连层。各 Web 宿主共用同一份模块，运行时按引擎的类注册表判断可用性。
+fun SpatialProfile() -> List[Selection] {
+    [
+        // 坐标空间、相机与投影。
+        Selection{ owner: "Node3D"; properties: "transform global_transform position rotation rotation_degrees quaternion basis scale rotation_order top_level global_position global_basis global_rotation global_rotation_degrees visible";
+            methods: "get_parent_node_3d get_global_transform_interpolated force_update_transform is_visible_in_tree show hide set_disable_scale is_scale_disabled rotate rotate_x rotate_y rotate_z global_rotate global_scale global_translate rotate_object_local scale_object_local translate translate_object_local orthonormalize set_identity look_at look_at_from_position to_local to_global"; signals: "visibility_changed" },
+        Selection{ owner: "Marker3D"; properties: "gizmo_extents" },
+        Selection{ owner: "Camera3D"; properties: "keep_aspect cull_mask h_offset v_offset projection current fov size frustum_offset near far";
+            methods: "make_current clear_current set_perspective set_orthogonal set_frustum project_ray_normal project_local_ray_normal project_ray_origin unproject_position project_position is_position_behind is_position_in_frustum get_camera_transform get_camera_projection set_cull_mask_value get_cull_mask_value set_environment get_environment" },
+        Selection{ owner: "SpringArm3D"; properties: "collision_mask spring_length margin"; methods: "get_hit_length set_shape get_shape clear_excluded_objects" },
+        Selection{ owner: "VisibleOnScreenNotifier3D"; methods: "set_aabb is_on_screen"; signals: "screen_entered screen_exited" },
+
+        // 渲染、灯光、材质与环境。
+        Selection{ owner: "VisualInstance3D"; properties: "layers sorting_offset sorting_use_aabb_center"; methods: "set_layer_mask_value get_layer_mask_value get_aabb" },
+        Selection{ owner: "GeometryInstance3D"; properties: "transparency cast_shadow extra_cull_margin custom_aabb lod_bias ignore_occlusion_culling gi_mode visibility_range_begin visibility_range_end visibility_range_fade_mode";
+            methods: "set_material_override get_material_override set_material_overlay get_material_overlay" },
+        Selection{ owner: "MeshInstance3D"; methods: "set_mesh get_mesh get_surface_override_material_count set_surface_override_material get_surface_override_material get_active_material get_blend_shape_count find_blend_shape_by_name get_blend_shape_value set_blend_shape_value create_trimesh_collision create_convex_collision" },
+        Selection{ owner: "MultiMeshInstance3D"; methods: "set_multimesh get_multimesh" },
+        Selection{ owner: "MultiMesh"; properties: "instance_count visible_instance_count transform_format use_colors use_custom_data custom_aabb";
+            methods: "set_mesh get_mesh set_instance_transform get_instance_transform set_instance_color get_instance_color set_instance_custom_data get_instance_custom_data get_aabb" },
+        Selection{ owner: "PrimitiveMesh"; properties: "custom_aabb flip_faces add_uv2"; methods: "set_material get_material" },
+        Selection{ owner: "BoxMesh"; properties: "size subdivide_width subdivide_height subdivide_depth" },
+        Selection{ owner: "SphereMesh"; properties: "radius height radial_segments rings is_hemisphere" },
+        Selection{ owner: "CapsuleMesh"; properties: "radius height radial_segments rings" },
+        Selection{ owner: "CylinderMesh"; properties: "top_radius bottom_radius height radial_segments rings cap_top cap_bottom" },
+        Selection{ owner: "PlaneMesh"; properties: "size subdivide_width subdivide_depth center_offset orientation" },
+        Selection{ owner: "Material"; properties: "render_priority" },
+        Selection{ owner: "BaseMaterial3D"; properties: "albedo_color metallic metallic_specular roughness emission emission_energy_multiplier transparency cull_mode shading_mode blend_mode depth_draw_mode uv1_scale uv1_offset";
+            indexed: "albedo_texture metallic_texture roughness_texture emission_enabled emission_texture normal_enabled normal_texture ao_enabled ao_texture vertex_color_use_as_albedo disable_ambient_light disable_fog";
+            methods: "set_flag get_flag set_feature get_feature set_texture get_texture" },
+        Selection{ owner: "StandardMaterial3D" },
+        Selection{ owner: "Light3D"; properties: "light_color light_negative light_cull_mask light_bake_mode shadow_enabled shadow_caster_mask distance_fade_enabled distance_fade_begin distance_fade_length";
+            indexed: "light_energy light_indirect_energy light_volumetric_fog_energy light_specular light_size shadow_bias shadow_normal_bias shadow_opacity shadow_blur";
+            methods: "set_param get_param" },
+        Selection{ owner: "DirectionalLight3D"; properties: "sky_mode directional_shadow_mode directional_shadow_blend_splits"; indexed: "directional_shadow_max_distance directional_shadow_fade_start" },
+        Selection{ owner: "OmniLight3D"; properties: "omni_shadow_mode"; indexed: "omni_range omni_attenuation" },
+        Selection{ owner: "SpotLight3D"; indexed: "spot_range spot_angle spot_attenuation spot_angle_attenuation" },
+        Selection{ owner: "WorldEnvironment"; methods: "set_environment get_environment" },
+        Selection{ owner: "Environment"; properties: "background_mode background_color background_energy_multiplier ambient_light_source ambient_light_color ambient_light_energy tonemap_mode tonemap_exposure fog_enabled fog_density fog_light_color glow_enabled" },
+        Selection{ owner: "SpriteBase3D"; properties: "centered offset flip_h flip_v modulate pixel_size axis billboard alpha_cut"; indexed: "transparent shaded double_sided no_depth_test fixed_size"; methods: "get_item_rect set_draw_flag get_draw_flag" },
+        Selection{ owner: "Sprite3D"; properties: "hframes vframes frame frame_coords region_enabled region_rect"; methods: "set_texture get_texture"; signals: "frame_changed texture_changed" },
+        Selection{ owner: "AnimatedSprite3D"; properties: "frame frame_progress speed_scale"; methods: "play play_backwards pause stop is_playing set_frame_and_progress get_playing_speed"; signals: "animation_finished frame_changed animation_looped animation_changed" },
+        Selection{ owner: "Label3D"; properties: "text pixel_size offset modulate outline_modulate font_size outline_size billboard horizontal_alignment vertical_alignment width" },
+        Selection{ owner: "GPUParticles3D"; properties: "emitting amount amount_ratio lifetime one_shot speed_scale explosiveness randomness fixed_fps visibility_aabb local_coords draw_passes"; methods: "restart capture_aabb set_draw_pass_mesh get_draw_pass_mesh"; signals: "finished" },
+        Selection{ owner: "AudioStreamPlayer3D"; properties: "volume_db pitch_scale stream_paused unit_size max_distance attenuation_model area_mask"; methods: "set_stream get_stream play seek stop is_playing get_playback_position"; signals: "finished" },
+
+        // 碰撞过滤、运动、接触、射线与形状查询。
+        Selection{ owner: "CollisionObject3D"; properties: "collision_layer collision_mask collision_priority input_ray_pickable input_capture_on_drag";
+            methods: "set_collision_layer_value get_collision_layer_value set_collision_mask_value get_collision_mask_value shape_find_owner shape_owner_get_shape_count shape_owner_get_shape"; signals: "mouse_entered mouse_exited" },
+        Selection{ owner: "Area3D"; properties: "monitoring monitorable priority gravity gravity_direction gravity_point gravity_point_center gravity_space_override linear_damp angular_damp";
+            methods: "overlaps_body overlaps_area has_overlapping_bodies has_overlapping_areas"; signals: "body_entered body_exited area_entered area_exited" },
+        Selection{ owner: "PhysicsBody3D"; methods: "get_gravity add_collision_exception_with remove_collision_exception_with" },
+        Selection{ owner: "StaticBody3D"; properties: "constant_linear_velocity constant_angular_velocity" },
+        Selection{ owner: "AnimatableBody3D"; properties: "sync_to_physics" },
+        Selection{ owner: "CharacterBody3D"; properties: "motion_mode up_direction velocity slide_on_ceiling max_slides wall_min_slide_angle floor_stop_on_slope floor_constant_speed floor_block_on_wall floor_max_angle floor_snap_length platform_on_leave safe_margin";
+            methods: "move_and_slide apply_floor_snap is_on_floor is_on_floor_only is_on_wall is_on_wall_only is_on_ceiling is_on_ceiling_only get_floor_normal get_floor_angle get_wall_normal get_last_motion get_position_delta get_real_velocity get_platform_velocity get_platform_angular_velocity get_slide_collision_count" },
+        Selection{ owner: "RigidBody3D"; properties: "mass gravity_scale center_of_mass_mode center_of_mass inertia sleeping can_sleep lock_rotation freeze freeze_mode continuous_cd contact_monitor max_contacts_reported linear_velocity angular_velocity linear_damp angular_damp constant_force constant_torque";
+            methods: "get_inverse_inertia_tensor get_contact_count get_velocity_at_local_position set_axis_velocity apply_central_impulse apply_impulse apply_torque_impulse apply_central_force apply_force apply_torque add_constant_central_force add_constant_force add_constant_torque"; signals: "sleeping_state_changed" },
+        Selection{ owner: "CollisionShape3D"; properties: "disabled debug_color debug_fill"; methods: "set_shape get_shape" },
+        Selection{ owner: "Shape3D"; properties: "margin custom_solver_bias" },
+        Selection{ owner: "BoxShape3D"; properties: "size" },
+        Selection{ owner: "SphereShape3D"; properties: "radius" },
+        Selection{ owner: "CapsuleShape3D"; properties: "radius height" },
+        Selection{ owner: "CylinderShape3D"; properties: "radius height" },
+        Selection{ owner: "RayCast3D"; properties: "enabled exclude_parent target_position collision_mask hit_from_inside hit_back_faces collide_with_areas collide_with_bodies";
+            methods: "is_colliding force_raycast_update get_collider get_collider_shape get_collision_point get_collision_normal get_collision_face_index add_exception remove_exception clear_exceptions set_collision_mask_value get_collision_mask_value" },
+        Selection{ owner: "ShapeCast3D"; properties: "enabled exclude_parent target_position margin max_results collision_mask collide_with_areas collide_with_bodies";
+            methods: "set_shape get_shape is_colliding get_collision_count force_shapecast_update get_collider get_collider_shape get_collision_point get_collision_normal get_closest_collision_safe_fraction get_closest_collision_unsafe_fraction add_exception remove_exception clear_exceptions set_collision_mask_value get_collision_mask_value" },
+
+        // 骨骼姿态、路径、寻路与避障。
+        Selection{ owner: "Skeleton3D"; properties: "motion_scale show_rest_only";
+            methods: "add_bone find_bone get_bone_name set_bone_name get_bone_parent set_bone_parent get_bone_count get_bone_rest set_bone_rest get_bone_global_rest clear_bones get_bone_pose set_bone_pose set_bone_pose_position set_bone_pose_rotation set_bone_pose_scale get_bone_pose_position get_bone_pose_rotation get_bone_pose_scale reset_bone_pose reset_bone_poses is_bone_enabled set_bone_enabled get_bone_global_pose set_bone_global_pose advance"; signals: "pose_updated skeleton_updated bone_list_changed" },
+        Selection{ owner: "BoneAttachment3D"; properties: "bone_idx override_pose"; methods: "get_skeleton" },
+        Selection{ owner: "AnimationTree"; signals: "animation_player_changed" },
+        Selection{ owner: "Path3D"; methods: "get_curve set_curve"; signals: "curve_changed" },
+        Selection{ owner: "Curve3D"; properties: "closed bake_interval point_count"; methods: "add_point get_point_position set_point_position remove_point clear_points sample sample_baked sample_baked_with_rotation get_baked_length get_closest_point get_closest_offset" },
+        Selection{ owner: "PathFollow3D"; properties: "progress progress_ratio h_offset v_offset rotation_mode use_model_front cubic_interp loop tilt_enabled" },
+        Selection{ owner: "NavigationMesh"; properties: "agent_radius agent_height agent_max_climb agent_max_slope cell_size cell_height"; methods: "get_polygon_count" },
+        Selection{ owner: "NavigationRegion3D"; properties: "enabled use_edge_connections navigation_layers enter_cost travel_cost"; methods: "get_navigation_mesh set_navigation_mesh set_navigation_layer_value get_navigation_layer_value is_baking get_bounds"; signals: "navigation_mesh_changed bake_finished" },
+        Selection{ owner: "NavigationAgent3D"; properties: "target_position path_desired_distance target_desired_distance path_height_offset path_max_distance navigation_layers avoidance_enabled velocity height radius max_speed neighbor_distance max_neighbors use_3d_avoidance avoidance_layers avoidance_mask avoidance_priority";
+            methods: "set_navigation_layer_value get_navigation_layer_value get_path_length get_next_path_position distance_to_target get_current_navigation_path_index is_target_reached is_target_reachable is_navigation_finished get_final_position set_velocity_forced"; signals: "path_changed target_reached navigation_finished" },
+        Selection{ owner: "NavigationObstacle3D"; properties: "radius height avoidance_enabled velocity avoidance_layers use_3d_avoidance"; methods: "set_avoidance_layer_value get_avoidance_layer_value" }
+    ]
+}

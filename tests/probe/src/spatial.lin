@@ -1,0 +1,259 @@
+//! Exercise the actual 3D scene, retaining only node IDs between physics ticks.
+@file:NoGC
+@file:Unsafe
+import godot
+import std.ffi
+
+unsafe var stage3d = godot.Node{}
+unsafe var entered3d: I64 = 0
+
+fun SpatialRoot() -> godot.Node { stage3d }
+
+fun SpatialBegin() -> I32 {
+    entered3d = 0
+    if !label.SetVisible(false) || !button.SetVisible(false) { return -800 }
+    let packed = godot.ResourceLoader.LoadPackedSceneUtf8(ffi.CStr("res://stage_3d.tscn") as *U8,19)
+    stage3d = packed.Instantiate()
+    if !packed.Release() || !stage3d.AsNode3D().IsValid() || !receiver.AddChild(stage3d) { return -801 }
+    let zone = stage3d.GetArea3DUtf8(ffi.CStr("Zone") as *U8,4)
+    if !zone.BodyEntered().Connect(godot.Callable.New(receiver,81)) { return -802 }
+    let agent = stage3d.GetNavigationAgent3DUtf8(ffi.CStr("Character/Agent") as *U8,15)
+    if !agent.SetTargetPosition(godot.Vector3.New(2.4,0.0,1.0)) { return -803 }
+    1
+}
+
+// No pre-authored resources: create the raised back rail and its collider
+// entirely through the scene API, then drop all builder references.
+fun SpatialBuild() -> I32 {
+    let size = godot.Vector3.New(7.5,0.25,0.25)
+    let color = godot.Color.New(0.0625,0.5,0.6875,1.0)
+    let mat = godot.StandardMaterial3D.New()
+    let mesh = godot.BoxMesh.New()
+    let shape = godot.BoxShape3D.New()
+    if !mat.SetAlbedo(color) || !mesh.SetSize(size) || !mesh.SetMaterial(mat.AsMaterial()) || !shape.SetSize(size) { return -901 }
+    let rail = godot.StaticBody3D.New()
+    let visual = godot.MeshInstance3D.New()
+    let collider = godot.CollisionShape3D.New()
+    if !visual.SetMesh(mesh.AsMesh()) || !collider.SetShape(shape.AsShape3D()) ||
+        !rail.AddChild(visual.AsNode()) || !rail.AddChild(collider.AsNode()) || !rail.SetCollisionLayer(8) ||
+        !rail.SetPosition(godot.Vector3.New(0.0,0.125,-2.25)) || !stage3d.AddChild(rail.AsNode()) { return -902 }
+    if !mat.Release() || !mesh.Release() || !shape.Release() || mesh.Release() || collider.SetShape(shape.AsShape3D()) { return -903 }
+    let savedMesh = visual.GetMesh().AsBoxMesh()
+    let savedMat = savedMesh.GetMaterial().AsStandardMaterial3D()
+    let savedShape = collider.GetShape().AsBoxShape3D()
+    if (savedMesh.GetSize() ?? godot.Vector3{}) != size || (savedMat.GetAlbedo() ?? godot.Color{}) != color ||
+        (savedShape.GetSize() ?? godot.Vector3{}) != size { return -904 }
+    if !savedMat.Release() || !savedMesh.Release() || !savedShape.Release() { return -905 }
+    1
+}
+
+fun SpatialCamera() -> I32 {
+    let camera = stage3d.GetCamera3DUtf8(ffi.CStr("Camera") as *U8,6)
+    let eye = godot.Vector3.New(4.0,6.0,10.0)
+    let focus = godot.Vector3.New(0.0,-0.4,0.0)
+    if !camera.MakeCurrent() || !(camera.IsCurrent() ?? false) || camera.GetParentNode3D().id != stage3d.id { return -811 }
+    if !camera.SetOrthogonal(8.0,0.125,80.0) || (camera.GetProjection() ?? -1) != 1 { return -812 }
+    if !camera.SetPerspective(36.0,0.125,80.0) || !camera.LookAtFromPosition(eye,focus) { return -813 }
+    if !camera.SetCullMaskValue(7,false) || (camera.GetCullMaskValue(7) ?? true) { return -814 }
+    if (camera.IsPositionBehind(focus) ?? true) || !(camera.IsPositionInFrustum(focus) ?? false) { return -815 }
+    let screen = camera.UnprojectPosition(focus) ?? godot.Vector2{}
+    let ray = camera.ProjectRayNormal(screen) ?? godot.Vector3{}
+    let start = camera.ProjectRayOrigin(screen) ?? godot.Vector3{}
+    let clip = camera.GetCameraProjection() ?? godot.Projection{}
+    if screen.x <= 0.0 || screen.y <= 0.0 || ray.z > -0.7 || ray.y >= 0.0 || start != eye || clip.z.w != -1.0 { return -816 }
+    let local = camera.ToLocal(focus) ?? godot.Vector3{}
+    let back = camera.ProjectPosition(screen,-local.z as F64) ?? godot.Vector3{}
+    if back.y < -0.401 || back.y > -0.399 { return -817 }
+    let mark = godot.Marker3D.New()
+    if !camera.AddChild(mark.AsNode()) || !mark.SetAsTopLevel(true) || !mark.SetGlobalPosition(focus) ||
+        !mark.GlobalTranslate(godot.Vector3.New(1.0,0.0,0.0)) || (mark.GetGlobalPosition() ?? godot.Vector3{}).x != 1.0 { return -818 }
+    if !camera.RemoveChild(mark.AsNode()) || !mark.FreeDetached() || mark.LookAt(focus) { return -819 }
+    1
+}
+
+fun SpatialLighting() -> I32 {
+    let sun = stage3d.GetDirectionalLight3DUtf8(ffi.CStr("Sun") as *U8,3)
+    let tint = godot.Color.New(1.0,0.9375,0.875,1.0)
+    if !sun.SetColor(tint) || (sun.GetColor() ?? godot.Color{}) != tint || !(sun.HasShadow() ?? false) { return -821 }
+    if !sun.SetLightEnergy(1.25) || (sun.GetLightEnergy() ?? 0.0) != 1.25 { return -822 }
+    let rim = stage3d.GetOmniLight3DUtf8(ffi.CStr("Rim") as *U8,3)
+    if !rim.IsValid() || !rim.SetOmniRange(6.5) || (rim.GetOmniRange() ?? 0.0) != 6.5 { return -823 }
+    let spot = godot.SpotLight3D.New()
+    if !spot.SetSpotAngle(32.0) || (spot.GetSpotAngle() ?? 0.0) != 32.0 || !spot.FreeDetached() { return -826 }
+    let world = stage3d.GetWorldEnvironmentUtf8(ffi.CStr("World") as *U8,5)
+    let sky = world.GetEnvironment()
+    if !sky.SetAmbientLightEnergy(0.5) || (sky.GetAmbientLightEnergy() ?? 0.0) != 0.5 || !sky.Release() { return -824 }
+    if sky.IsValid() || sky.SetAmbientLightEnergy(0.0) || stage3d.AsLight3D().IsValid() { return -825 }
+    1
+}
+
+fun SpatialMaterials() -> I32 {
+    let cube = stage3d.GetMeshInstance3DUtf8(ffi.CStr("Cube") as *U8,4)
+    let mesh = cube.GetMesh()
+    let boxMesh = mesh.AsBoxMesh()
+    if (boxMesh.GetSize() ?? godot.Vector3{}).y != 1.25 || mesh.AsSphereMesh().IsValid() { return -831 }
+    if (cube.GetSurfaceOverrideMaterialCount() ?? -1) != 1 || cube.GetSurfaceOverrideMaterial(0).IsValid() { return -832 }
+    let surface = boxMesh.GetMaterial().AsStandardMaterial3D()
+    let color = godot.Color.New(1.0,0.5,0.125,1.0)
+    if !surface.SetAlbedo(color) || !surface.SetRoughness(0.375) || !cube.SetSurfaceOverrideMaterial(0,surface.AsMaterial()) { return -833 }
+    let active = cube.GetActiveMaterial(0).AsStandardMaterial3D()
+    if !surface.Release() || surface.IsValid() || cube.SetMaterialOverride(surface.AsMaterial()) { return -834 }
+    if (active.GetAlbedo() ?? godot.Color{}) != color || (active.GetRoughness() ?? 0.0) != 0.375 || !active.Release() { return -835 }
+    if !mesh.Release() || boxMesh.Release() || boxMesh.GetSize() != .None { return -836 }
+    let path = ffi.CStr("res://cube.tres") as *U8
+    if godot.ResourceLoader.LoadSphereMeshUtf8(path,15).IsValid() { return -837 }
+    let loaded = godot.ResourceLoader.LoadBoxMeshUtf8(path,15)
+    if (loaded.GetSize() ?? godot.Vector3{}).z != 6.0 || !loaded.AsMesh().Release() { return -838 }
+    1
+}
+
+// A getter owns a new ticket even when every call returns the same Mesh.
+// At capacity neither .New() nor .GetMesh() may replace a live ticket.
+fun SpatialCapacity() -> I32 {
+    let cube = stage3d.GetMeshInstance3DUtf8(ffi.CStr("Cube") as *U8,4)
+    var refs: Array[godot.Mesh,128] = Array.Zero()
+    for i in 0..refs.Len() {
+        refs[i] = cube.GetMesh()
+        if !refs[i].IsValid() { return -911 }
+    }
+    if cube.GetMesh().IsValid() || godot.BoxMesh.New().IsValid() { return -912 }
+    let old = refs[31]
+    if !old.Release() { return -913 }
+    refs[31] = godot.SphereMesh.New().AsMesh()
+    if old.IsValid() || old.Release() || !refs[31].AsSphereMesh().IsValid() || !refs[30].AsBoxMesh().IsValid() { return -914 }
+    for i in 0..refs.Len() { if !refs[i].Release() { return -915 } }
+    if !cube.GetMesh().Release() { return -916 }
+    1
+}
+
+fun SpatialInstances(headless: Bool) -> I32 {
+    let batch = stage3d.GetMultiMeshInstance3DUtf8(ffi.CStr("Ticks") as *U8,5).GetMultimesh()
+    if !batch.SetInstanceCount(15) || (batch.GetInstanceCount() ?? 0) != 15 { return -841 }
+    let axes = godot.Basis.New(godot.Vector3.New(1.0,0.0,0.0),godot.Vector3.New(0.0,1.0,0.0),godot.Vector3.New(0.0,0.0,1.0))
+    for i in 0..15 {
+        let pos = godot.Vector3.New((i as F32 - 7.0)*0.5,0.02,1.75)
+        if !batch.SetInstanceTransform(i,godot.Transform3D.New(axes,pos)) { return -842 }
+    }
+    // Godot's dummy mesh storage deliberately returns the identity. The WebGL
+    // renderer must instead return the transform actually written to index 14.
+    let last = batch.GetInstanceTransform(14)
+    if !batch.Release() || last == .None { return -843 }
+    let transform = last ?? godot.Transform3D{}
+    if transform.basis.x.x != 1.0 || transform.origin.x != (if headless { 0.0 as F32 } else { 3.5 as F32 }) { return -844 }
+    1
+}
+
+fun SpatialTextures() -> I32 {
+    let mat = godot.StandardMaterial3D.New()
+    let texture = godot.ResourceLoader.LoadTexture2DUtf8(ffi.CStr("res://paint.tres") as *U8,16)
+    if !mat.SetAlbedoTexture(texture) || !texture.Release() || !mat.SetEmissionEnabled(true) ||
+        !(mat.GetEmissionEnabled() ?? false) { return -845 }
+    let colorMap = mat.GetAlbedoTexture()
+    if mat.GetRoughnessTexture().IsValid() || !mat.Release() || (colorMap.GetWidth() ?? 0) != 32 ||
+        !colorMap.Release() || mat.GetAlbedoTexture().IsValid() { return -846 }
+    1
+}
+
+fun SpatialRig() -> I32 {
+    let rig = stage3d.GetSkeleton3DUtf8(ffi.CStr("Rig") as *U8,3)
+    if (rig.AddBoneUtf8(ffi.CStr("Root") as *U8,4) ?? -1) != 0 ||
+        (rig.AddBoneUtf8(ffi.CStr("Hand") as *U8,4) ?? -1) != 1 || !rig.SetBoneParent(1,0) { return -851 }
+    var name: Array[U8,8] = Array.Zero()
+    if rig.GetBoneNameUtf8(name.AsPtr(),3,1) != 4 || name[0] != 0 ||
+        rig.GetBoneNameUtf8(name.AsPtr(),8,1) != 4 || name[0] != 72 || name[3] != 100 { return -852 }
+    let offset = godot.Vector3.New(0.0,1.5,0.0)
+    if (rig.FindBoneUtf8(ffi.CStr("Hand") as *U8,4) ?? -1) != 1 || (rig.GetBoneParent(1) ?? -1) != 0 ||
+        !rig.SetBonePosePosition(1,offset) || (rig.GetBoneGlobalPose(1) ?? godot.Transform3D{}).origin != offset { return -853 }
+    if !rig.ResetBonePose(1) || (rig.GetBonePosePosition(1) ?? offset) != godot.Vector3.New(0.0,0.0,0.0) { return -854 }
+    let player = stage3d.GetAnimationPlayerUtf8(ffi.CStr("Player") as *U8,6)
+    let orb = stage3d.GetMeshInstance3DUtf8(ffi.CStr("Orb") as *U8,3)
+    if !player.PlayUtf8(ffi.CStr("rise") as *U8,4) || !player.Advance(0.5) || !player.Pause() { return -855 }
+    let pos = orb.GetPosition() ?? godot.Vector3{}
+    if pos.y < 1.199 || pos.y > 1.201 || (player.IsPlaying() ?? true) { return -856 }
+    1
+}
+
+fun SpatialPath() -> I32 {
+    let path = stage3d.GetPath3DUtf8(ffi.CStr("Path") as *U8,4)
+    let curve = path.GetCurve()
+    if !curve.AddPoint(godot.Vector3.New(0.0,0.0,0.0)) || !curve.AddPoint(godot.Vector3.New(4.0,0.0,0.0)) ||
+        (curve.GetPointCount() ?? 0) != 2 || (curve.GetBakedLength() ?? 0.0) != 4.0 || !curve.Release() { return -861 }
+    let follower = godot.PathFollow3D.New()
+    if !path.AddChild(follower.AsNode()) || !follower.SetProgressRatio(0.5) { return -862 }
+    let halfway = follower.GetPosition() ?? godot.Vector3{}
+    if halfway.x < 1.999 || halfway.x > 2.001 { return -863 }
+    let region = stage3d.GetNavigationRegion3DUtf8(ffi.CStr("Region") as *U8,6)
+    let nav = region.GetNavigationMesh()
+    if (nav.GetPolygonCount() ?? 0) != 1 || !nav.Release() || !(region.GetNavigationLayerValue(1) ?? false) { return -864 }
+    1
+}
+
+// Run only after the physics and navigation servers have synchronized the scene.
+fun SpatialNavigation() -> I32 {
+    let agent = stage3d.GetNavigationAgent3DUtf8(ffi.CStr("Character/Agent") as *U8,15)
+    if !agent.SetMaxSpeed(3.5) || (agent.GetMaxSpeed() ?? -1.0) != 3.5 || (agent.DistanceToTarget() ?? 0.0) < 4.0 { return -865 }
+    if agent.GetNextPathPosition() == .None || !(agent.IsTargetReachable() ?? false) ||
+        (agent.IsNavigationFinished() ?? true) || (agent.GetPathLength() ?? 0.0) < 4.0 { return -866 }
+    let finish = agent.GetFinalPosition() ?? godot.Vector3{}
+    if finish.x < 2.39 || finish.x > 2.41 { return -867 }
+    1
+}
+
+fun SpatialCasts() -> I32 {
+    let floor = stage3d.GetStaticBody3DUtf8(ffi.CStr("Floor") as *U8,5)
+    let ray = stage3d.GetRayCast3DUtf8(ffi.CStr("GroundRay") as *U8,9)
+    if !(floor.GetCollisionLayerValue(3) ?? false) || !ray.ForceRaycastUpdate() ||
+        !(ray.IsColliding() ?? false) || ray.GetCollider().id != floor.id { return -871 }
+    let point = ray.GetCollisionPoint() ?? godot.Vector3.New(0.0,999.0,0.0)
+    if point.y < -0.001 || point.y > 0.001 || (ray.GetCollisionNormal() ?? godot.Vector3{}).y < 0.999 { return -872 }
+    if !ray.AddException(floor.AsCollisionObject3D()) || !ray.ForceRaycastUpdate() ||
+        (ray.IsColliding() ?? true) || ray.GetCollider().IsValid() { return -873 }
+    if !ray.RemoveException(floor.AsCollisionObject3D()) || !ray.ForceRaycastUpdate() ||
+        ray.GetCollider().id != floor.id || ray.AddException(godot.CollisionObject3D{id:stage3d.id}) { return -874 }
+    if !ray.SetPosition(godot.Vector3.New(0.0,3.0,-2.25)) || !ray.SetCollisionMask(8) ||
+        !ray.ForceRaycastUpdate() || !ray.GetCollider().AsStaticBody3D().IsValid() || ray.GetCollider().id == floor.id { return -877 }
+    let height = (ray.GetCollisionPoint() ?? godot.Vector3{}).y
+    if height < 0.249 || height > 0.251 { return -878 }
+    let sweep = stage3d.GetShapeCast3DUtf8(ffi.CStr("Sweep") as *U8,5)
+    if !sweep.ForceShapecastUpdate() || (sweep.GetCollisionCount() ?? 0) != 1 ||
+        sweep.GetCollider(0).id != floor.id || (sweep.GetCollisionNormal(0) ?? godot.Vector3{}).y < 0.99 { return -875 }
+    let shape = sweep.GetShape()
+    if (shape.AsSphereShape3D().GetRadius() ?? 0.0) != 0.25 || shape.AsBoxShape3D().IsValid() || !shape.Release() { return -876 }
+    1
+}
+
+fun SpatialBodies() -> I32 {
+    let actor = stage3d.GetCharacterBody3DUtf8(ffi.CStr("Character") as *U8,9)
+    let zone = stage3d.GetArea3DUtf8(ffi.CStr("Zone") as *U8,4)
+    if entered3d != actor.id || !(zone.HasOverlappingBodies() ?? false) || !(zone.OverlapsBody(actor.AsNode()) ?? false) { return -881 }
+    if !zone.BodyEntered().Disconnect(godot.Callable.New(receiver,81)) { return -882 }
+    let collider = stage3d.GetCollisionShape3DUtf8(ffi.CStr("Character/Shape") as *U8,15)
+    let shape = collider.GetShape()
+    if (shape.AsCapsuleShape3D().GetHeight() ?? 0.0) != 1.5 || !collider.SetShape(shape) || !shape.Release() { return -883 }
+    if !actor.SetVelocity(godot.Vector3.New(0.0,-20.0,0.0)) || !(actor.MoveAndSlide() ?? false) ||
+        !(actor.IsOnFloor() ?? false) || (actor.GetSlideCollisionCount() ?? 0) < 1 { return -884 }
+    if (actor.GetFloorNormal() ?? godot.Vector3{}).y < 0.999 || (actor.GetFloorAngle() ?? 1.0) > 0.01 { return -885 }
+    let rigid = godot.RigidBody3D.New()
+    if !rigid.SetMass(2.5) || (rigid.GetMass() ?? 0.0) != 2.5 || !rigid.SetGravityScale(0.0) ||
+        !rigid.ApplyImpulse(godot.Vector3.New(1.0,0.0,0.0)) || !rigid.FreeDetached() { return -886 }
+    1
+}
+
+fun SpatialAudio() -> I32 {
+    let player = godot.AudioStreamPlayer3D.New()
+    let sound = godot.ResourceLoader.LoadAudioStreamUtf8(ffi.CStr("res://tone.tres") as *U8,15)
+    if !stage3d.AddChild(player.AsNode()) || !player.SetStream(sound) || !sound.Release() { return -891 }
+    let read = player.GetStream()
+    if (read.GetLength() ?? 0.0) <= 0.0 || !read.Release() || !player.SetMaxDistance(24.0) ||
+        (player.GetMaxDistance() ?? 0.0) != 24.0 || !player.SetVolumeDb(-24.0) { return -892 }
+    1
+}
+
+fun SpatialEnd() -> I32 {
+    let camera = stage3d.GetCamera3DUtf8(ffi.CStr("Camera") as *U8,6)
+    let cube = stage3d.GetMeshInstance3DUtf8(ffi.CStr("Cube") as *U8,4)
+    if !receiver.RemoveChild(stage3d) || !stage3d.FreeDetached() || camera.IsValid() || camera.MakeCurrent() ||
+        cube.GetMesh().IsValid() || cube.GetPosition() != .None { return -899 }
+    stage3d = godot.Node{}
+    1
+}

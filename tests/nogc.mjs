@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process'
 
 const root = fileURLToPath(new URL('..',import.meta.url))
 const bin = path.join(root,'bin')
-const generated = ['abi.lin','codes.lin','interface.lin','scene.lin','tables.lin','values.lin']
+const generated = ['abi.lin','codes.lin','interface.lin','routes.lin','scene.lin','tables.lin','values.lin']
 const read = name => fs.readFileSync(path.join(root,'src',name),'utf8').replaceAll('\r\n','\n')
 function run(compiler,args) {
     const result=spawnSync(compiler,args,{cwd:root,encoding:'utf8',windowsHide:true,timeout:180000})

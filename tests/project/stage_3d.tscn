@@ -1,9 +1,172 @@
 [gd_scene format=3]
 
+[sub_resource type="Environment" id="Sky"]
+background_mode = 1
+background_color = Color(0.032, 0.063, 0.122, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.73, 0.86, 1, 1)
+ambient_light_energy = 0.46
+
+[sub_resource type="StandardMaterial3D" id="Slate"]
+albedo_color = Color(0.115, 0.24, 0.34, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Amber"]
+albedo_color = Color(1, 0.62, 0.12, 1)
+
+[sub_resource type="StandardMaterial3D" id="Aqua"]
+albedo_color = Color(0.14, 0.87, 0.81, 1)
+metallic = 0.23
+roughness = 0.26
+
+[sub_resource type="StandardMaterial3D" id="Ivory"]
+albedo_color = Color(0.96, 0.98, 1, 1)
+
+[sub_resource type="BoxMesh" id="Deck"]
+material = SubResource("Slate")
+size = Vector3(8, 0.4, 5)
+
+[sub_resource type="BoxShape3D" id="FloorBox"]
+size = Vector3(8, 0.4, 5)
+
+[sub_resource type="BoxMesh" id="Crate"]
+material = SubResource("Amber")
+size = Vector3(1.25, 1.25, 1.25)
+
+[sub_resource type="CapsuleShape3D" id="Collider"]
+radius = 0.4
+height = 1.5
+
+[sub_resource type="CapsuleMesh" id="Avatar"]
+material = SubResource("Ivory")
+radius = 0.4
+height = 1.5
+
+[sub_resource type="SphereShape3D" id="Sensor"]
+radius = 0.25
+
+[sub_resource type="SphereShape3D" id="Zone"]
+radius = 1.0
+
+[sub_resource type="SphereMesh" id="Orb"]
+material = SubResource("Aqua")
+radius = 0.7
+height = 1.4
+
+[sub_resource type="TorusMesh" id="Halo"]
+material = SubResource("Aqua")
+inner_radius = 0.68
+outer_radius = 0.76
+rings = 48
+
+[sub_resource type="BoxMesh" id="Tick"]
+material = SubResource("Aqua")
+size = Vector3(0.24, 0.04, 0.06)
+
+[sub_resource type="MultiMesh" id="Ticks"]
+transform_format = 1
+mesh = SubResource("Tick")
+
+[sub_resource type="Animation" id="Rise"]
+resource_name = "rise"
+length = 1.0
+tracks/0/type = "position_3d"
+tracks/0/path = NodePath("Orb")
+tracks/0/keys = PackedFloat32Array(0, 1, 2.4, 0.7, 0, 1, 1, 2.4, 1.7, 0)
+
+[sub_resource type="AnimationLibrary" id="Clips"]
+_data = { &"rise": SubResource("Rise") }
+
+[sub_resource type="NavigationMesh" id="Walkable"]
+vertices = PackedVector3Array(-3.6, 0, -2, -3.6, 0, 2, 3.6, 0, 2, 3.6, 0, -2)
+polygons = [PackedInt32Array(0, 1, 2, 3)]
+
+[sub_resource type="Curve3D" id="Track"]
+
 [node name="Stage" type="Node3D"]
 
+[node name="World" type="WorldEnvironment" parent="."]
+environment = SubResource("Sky")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-50, -32, 0)
+shadow_enabled = true
+
+[node name="Rim" type="OmniLight3D" parent="."]
+position = Vector3(1.5, 2.5, -2)
+light_color = Color(0.36, 0.8, 1, 1)
+light_energy = 3.0
+omni_range = 6.0
+
+[node name="Floor" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.2, 0)
+collision_layer = 4
+
+[node name="Deck" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("Deck")
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("FloorBox")
+
 [node name="Character" type="CharacterBody3D" parent="."]
+position = Vector3(-2.4, 0.8, 0)
+collision_layer = 2
+collision_mask = 4
+
+[node name="Shape" type="CollisionShape3D" parent="Character"]
+shape = SubResource("Collider")
+
+[node name="Avatar" type="MeshInstance3D" parent="Character"]
+mesh = SubResource("Avatar")
+
+[node name="Agent" type="NavigationAgent3D" parent="Character"]
+
+[node name="Zone" type="Area3D" parent="."]
+position = Vector3(-2.4, 0.8, 0)
+collision_layer = 0
+collision_mask = 2
+
+[node name="Shape" type="CollisionShape3D" parent="Zone"]
+shape = SubResource("Zone")
+
+[node name="GroundRay" type="RayCast3D" parent="."]
+position = Vector3(0, 3, 0)
+target_position = Vector3(0, -6, 0)
+collision_mask = 4
+
+[node name="Sweep" type="ShapeCast3D" parent="."]
+position = Vector3(0, 3, 0)
+shape = SubResource("Sensor")
+target_position = Vector3(0, -6, 0)
+collision_mask = 4
 
 [node name="Cube" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.625, 0)
+mesh = SubResource("Crate")
+
+[node name="Orb" type="MeshInstance3D" parent="."]
+position = Vector3(2.4, 0.7, 0)
+mesh = SubResource("Orb")
+
+[node name="Halo" type="MeshInstance3D" parent="."]
+position = Vector3(-2.4, 0.05, 0)
+mesh = SubResource("Halo")
+
+[node name="Ticks" type="MultiMeshInstance3D" parent="."]
+multimesh = SubResource("Ticks")
+
+[node name="Rig" type="Skeleton3D" parent="."]
+
+[node name="Player" type="AnimationPlayer" parent="."]
+libraries = { &"": SubResource("Clips") }
+
+[node name="Region" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("Walkable")
+
+[node name="Path" type="Path3D" parent="."]
+curve = SubResource("Track")
 
 [node name="Camera" type="Camera3D" parent="."]
+position = Vector3(4, 6, 10)
+rotation_degrees = Vector3(-27, 21.8, 0)
+fov = 36.0

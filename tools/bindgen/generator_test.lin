@@ -63,7 +63,7 @@ fun TestSameNameDifferentOwner(t: ^testing.Test) {
     t.Equal(Signature(b),SpecialSignature("Control.set_position"))
     t.Assert(Wrapper(b,"Control",false).Contains("SetPositionEx(pPosition, false)"),"Godot defaults")
     t.Assert(Wrapper(b,"Button",true).Contains("self.AsControl().SetPositionEx"),"Lift inherited method")
-    t.Assert(Wrapper(a,"Node2D",false).Contains("OP_NODE2D_SET_POSITION"),"Native and Web dispatch")
+    t.Assert(Wrapper(a,"Node2D",false).Contains("RouteNode2DSetPosition("),"Native and Web dispatch")
 }
 
 @Test
@@ -76,6 +76,31 @@ fun TestSceneNodeResults(t: ^testing.Test) {
     t.Assert(code.Contains("GetWindow(self) -> Window"),"Keep the selected subclass on the public API")
     t.Assert(code.Contains("var value: USize") && code.Contains("Window{ id: NodeResult(value) }"),"Read one borrowed object pointer")
     t.Assert(code.Contains("return Window{}"),"Failed lookups return a zero handle")
+}
+
+@Test
+fun TestSpatialRoutes(t: ^testing.Test) {
+    let scene = json.JsonValue.Parse("{\"types\":[null,[\"Node\",\"node\"],[\"MeshInstance3D\",\"new\"],[\"Material\",\"resource\"]],\"signals\":[null,[\"Area3D\",\"body_entered\"]],\"methods\":[null,[\"MeshInstance3D\",\"get_active_material\",[\"int\"],\"Material\"],[\"Node\",\"get_parent\",[],\"Node\"]]}")
+    let full = WebRoutes(scene)
+    t.Assert(full.Contains("get_active_material") && full.Contains("-TYPE_MATERIAL") && full.Contains("body_entered"),"retain resource results")
+    t.Assert(full.Contains("if op == 1") && full.Contains("fun RouteNodeGetParent(") &&
+        !full.Contains("if op == 2"),"ordinary methods must remain independently removable")
+}
+
+@Test
+fun TestSpatialSignatures(t: ^testing.Test) {
+    let n: Set[String] = Set.New()
+    n.Add("CollisionObject3D")
+    let raw = json.JsonValue.Parse("{\"name\":\"add_exception\",\"hash\":123,\"is_virtual\":false,\"is_vararg\":false,\"arguments\":[{\"name\":\"node\",\"type\":\"CollisionObject3D\",\"meta\":\"required\"}]}")
+    let add = Wrapper(ParseMethod("RayCast3D",raw,1,n),"RayCast3D",false)
+    t.Assert(add.Contains("pNode: CollisionObject3D") && add.Contains("!pNode.IsValid()") && add.Contains("NodeArgument(pNode.id)"),"checked collision argument")
+    let read = Method{owner:"Skeleton3D";name:"get_bone_name";args:[Argument{name:"bone_idx";ty:"int";initial:""}];result:"String";hash:1;index:1}
+    t.Assert(Wrapper(read,"Skeleton3D",false).Contains("GET_BONE_NAME, args.AsPtr() as USize, data, size"),"do not lose the index when returning text")
+    t.Equal(Default(Argument{name:"up";ty:"Vector3";initial:"Vector3(0, 1, 0)"}),"Vector3.New(0.0,1.0,0.0)")
+    let mesh = Method{owner:"MeshInstance3D";name:"get_mesh";args:[];result:"Mesh";hash:1;index:1}
+    let code = Wrapper(mesh,"MeshInstance3D",false)
+    t.Assert(code.Contains("CallResource(self.id, OP_MESHINSTANCE3D_GET_MESH, 0, TYPE_MESH)") &&
+        !code.Contains("NodeResult("),"a Ref result must never be treated as a borrowed node")
 }
 
 @Test

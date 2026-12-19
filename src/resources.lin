@@ -47,6 +47,11 @@ fun LoadRef(kind: I32, path: *TextArg) -> I64 {
     var args: Array[USize,3] = [path as USize, (&hint) as USize, (&cache) as USize]
     var exists: U8 = 0
     if !Call(0,OP_RESOURCELOADER_EXISTS,args.AsPtr() as USize,(&exists) as USize) || exists == 0 { return 0 }
+    CallResource(0,OP_RESOURCELOADER_LOAD,args.AsPtr() as USize,kind)
+}
+
+fun ReserveResource() -> I64 {
+    if !registered { return 0 }
     for _ in 0..refs.Len() {
         if sequence >= 9223372036854775807 { return 0 }
         sequence += 1
@@ -54,11 +59,35 @@ fun LoadRef(kind: I32, path: *TextArg) -> I64 {
         let index = id & 127
         if tickets[index] != 0 { continue }
         tickets[index] = id
-        if !Call(0,OP_RESOURCELOADER_LOAD,args.AsPtr() as USize,(&refs[index]) as USize) || ResourcePtr(id,kind) == 0 {
-            DropRef(index)
-            return 0
-        }
         return id
     }
     0
+}
+
+// ptrcall writes a Ref<T> into the reserved slot. A null return, failed
+// dispatch or mismatched class must not consume a ticket or leak a Ref.
+fun CallResource(owner: I64, op: I32, args: USize, kind: I32) -> I64 {
+    let id = ReserveResource()
+    if id == 0 { return 0 }
+    let index = id & 127
+    if !Call(owner,op,args,(&refs[index]) as USize) || ResourcePtr(id,kind) == 0 {
+        DropRef(index)
+        return 0
+    }
+    id
+}
+
+fun CreateResource(kind: I32) -> I64 {
+    let id = ReserveResource()
+    if id == 0 { return 0 }
+    let index = id & 127
+    let obj = CreateObject(kind)
+    if obj == 0 { tickets[index] = 0; return 0 }
+    // Godot 4.8 construct_object3 transfers one reference to the caller.
+    // ref_set_object obtains its own copy. Leave exactly that copy in the slot.
+    let set = F_ref_set_object()
+    _ = set((&refs[index]) as USize,obj)
+    var last: U8 = 0
+    Invoke(methods[OP_REFCOUNTED_UNREFERENCE],obj,0,(&last) as USize)
+    id
 }

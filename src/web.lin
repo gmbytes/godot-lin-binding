@@ -61,10 +61,10 @@ fun InitText(arg: *TextArg, data: *U8, size: I64, kind: I32) -> Bool {
 
 fun DropText(arg: *TextArg, kind: I32) { arg.raw = 0; arg.len = 0 }
 
-fun ReadText(id: I64, op: I32, data: *U8, size: I64) -> I64 {
+fun ReadText(id: I64, op: I32, args: USize, data: *U8, size: I64) -> I64 {
     if !IsSlot(id) || !ValidBytes(data,size) { return -1 }
     var response: Array[I32,3] = [data as I32, size as I32, -1]
-    if !Call(id,op,0,response.AsPtr() as USize) { return -1 }
+    if !Call(id,op,args,response.AsPtr() as USize) { return -1 }
     response[2] as I64
 }
 
@@ -80,6 +80,10 @@ fun ValidNode(id: I64, kind: I32) -> Bool {
 }
 
 fun CreateNode(kind: I32) -> I64 {
+    HostScene(2,0,kind,0,0) as I64
+}
+
+fun CreateResource(kind: I32) -> I64 {
     HostScene(2,0,kind,0,0) as I64
 }
 

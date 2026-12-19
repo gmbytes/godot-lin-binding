@@ -125,4 +125,35 @@ assert.deepEqual(JSON.parse(host.run(()=>{
     assert.equal(env.gd_move(2,3,4),0)
     return 1
 })),{value:-2,batch:[]})
-console.log('BINDING_PASS wasm32-none, protocol, ordered readback, UTF8, reset, stale and missing replies')
+// A standalone host can consume the generated table without maintaining
+// its own parallel list of 3D resource classes.
+const route=(owner,method)=>schema.methods.findIndex(row=>row && row[0]===owner && row[1]===method)
+const shapeGet=route('CollisionShape3D','get_shape'), shapeSet=route('CollisionShape3D','set_shape')
+const material=route('MeshInstance3D','get_active_material')
+let ticket=37
+host.install((token,message)=>{
+    const [op,id,args]=JSON.parse(message)
+    assert.equal(id,12)
+    if (op===shapeSet) assert.deepEqual(args,[37])
+    else if (op===material) assert.deepEqual(args,[0])
+    else assert.equal(op,shapeGet)
+    assert(host.reply(token,JSON.stringify([1,op===shapeSet?1:ticket])))
+},JSON.stringify(schema))
+assert.equal(env.gd_protocol(version),1)
+assert.deepEqual(JSON.parse(host.run(()=>{
+    for (const stride of [4,8]) {
+        assert.equal(env.gd_call(12,shapeGet,0,48,stride),1)
+        assert.equal(view.getUint32(48,true),37)
+        view.setUint32(32,48,true)
+        assert.equal(env.gd_call(12,shapeSet,32,0,stride),1)
+        view.setBigInt64(48,0n,true)
+        assert.equal(env.gd_call(12,material,32,56,stride),1)
+        assert.equal(view.getUint32(56,true),37)
+    }
+    for (ticket of [0,-1,0x80000000,1.5]) {
+        assert.equal(env.gd_call(12,shapeGet,0,56,4),0)
+        assert.equal(view.getUint32(56,true),37)
+    }
+    return 1
+})),{value:1,batch:[]})
+console.log('BINDING_PASS wasm32-none, protocol, 3D resource tickets, ordered readback, UTF8, reset, stale and missing replies')

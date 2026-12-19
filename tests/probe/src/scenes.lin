@@ -221,5 +221,6 @@ fun Check(op: I32, payload: I64) -> I32 {
     if op == 78 { others += 1; return 1 }
     if op == 79 { toggle = payload; return 1 }
     if op == 80 { entered = payload; return 1 }
+    if op == 81 { entered3d = payload; return 1 }
     -9
 }

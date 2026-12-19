@@ -23,20 +23,34 @@ pub fun WebRoutes(api: ^json.JsonValue) -> String {
         let row = Rows(signals[i])
         out.Append("    if i == "+i.ToString()+" && WebInstance(source,"+Quote(Text(row[0]))+") { return Key("+Quote(Text(row[1]))+") }\n")
     }
-    out.Append("    V{}\n}\nfun Call(id: I64, op: I32, args: USize, result: USize) -> Bool {\n")
+    out.Append("    V{}\n}\n")
+    // Only text buffers and retained Ref results need the shared dispatcher.
+    // All other signatures compile to separate functions, so a 2D game does
+    // not ship every 3D call just because it uses a label or a sprite.
+    let retained = StringBuilder.New()
     let methods = Rows(api.Get("methods"))
     for i in 1..methods.Len() {
         let row = Rows(methods[i])
         if row.Len() == 0 { continue }
         let owner = Text(row[0])
         let method = Text(row[1])
-        let returns = WireType(Text(row[3]))
+        let ty = Text(row[3])
+        // A negative result type asks WebCall to retain a checked resource
+        // ticket before releasing its temporary Variant stack.
+        let returns = if IsResource(ty) { "-" + Id(ty) } else { WireType(ty).ToString() }
         var extra = ""
         for arg in Rows(row[2]) {
             extra += "," + (if Text(arg) == "Node" { "WEB_NODE_ID" } else { WireType(Text(arg)).ToString() })
         }
-        out.Append("    if op == "+i.ToString()+" { return WebCall(id,args,result,"+Quote(owner)+","+Quote(method)+","+returns.ToString()+extra+") }\n")
+        let resource = if IsResource(owner) { "true" } else { "false" }
+        let call = "WebCall(id,args,result,"+Quote(owner)+","+Quote(method)+","+returns+","+resource+extra+")"
+        if ty == "String" || IsResource(ty) {
+            retained.Append("    if op == "+i.ToString()+" { return "+call+" }\n")
+        } else {
+            out.Append(RouteSignature(owner,method)+" { "+call+" }\n")
+        }
     }
+    out.Append("fun Call(id: I64, op: I32, args: USize, result: USize) -> Bool {\n" + retained.Build())
     out.Append("    false\n}\n")
     out.Build()
 }

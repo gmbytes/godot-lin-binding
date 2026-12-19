@@ -7,6 +7,7 @@ struct Argument {
     ty: String
     initial: String
     required: Bool = false
+    node: Bool = false
 }
 
 struct Method {
@@ -27,7 +28,16 @@ struct Target {
     canNew: Bool
     isNode: Bool
     methods: List[Method]
+    indexed: List[IndexedProperty]
     signals: List[String]
+}
+
+struct IndexedProperty {
+    name: String
+    ty: String
+    index: I64
+    getter: String
+    setter: String
 }
 
 fun Pascal(name: String) -> String {
@@ -102,8 +112,11 @@ fun Default(arg: Argument) -> String {
     let v = arg.initial
     if v == "false" || v == "true" { return v }
     if v == "-1" && arg.ty == "float" { return "-1.0" }
+    if v == "-1" && arg.ty == "int" { return "-1" }
     if v == "0" || v == "1" || v == "1.0" || v == "0.0" { return v }
     if v == "Vector2(0, 0)" && arg.ty == "Vector2" { return "Vector2{}" }
+    if v == "Vector3(0, 0, 0)" && arg.ty == "Vector3" { return "Vector3{}" }
+    if v == "Vector3(0, 1, 0)" && arg.ty == "Vector3" { return "Vector3.New(0.0,1.0,0.0)" }
     Require(false, "Unsupported default argument: " + v)
     ""
 }
@@ -121,12 +134,16 @@ fun SpecialSignature(key: String) -> String {
         "Object.connect" => "StringName,Callable,int->enum::Error"
         "Object.is_connected" => "StringName,Callable->bool"
         "Object.disconnect" => "StringName,Callable->void"
+        "RefCounted.unreference" => "->bool"
         "Node.get_node_or_null" => "NodePath->Node"
         "Node.add_child" => "Node,bool,enum::Node.InternalMode->void"
         "Node.remove_child" => "Node->void"
         "Node.move_child" => "Node,int->void"
         "Node.get_parent" => "->Node"
         "Node2D.set_position" => "Vector2->void"
+        "RayCast3D.get_collider" => "->Object"
+        "ShapeCast3D.get_collider" => "int->Object"
+        "Skeleton3D.get_bone_name" => "int->String"
         "Control.set_position" => "Vector2,bool->void"
         "CanvasItem.set_visible" => "bool->void"
         "BaseButton.set_disabled" => "bool->void"
@@ -167,12 +184,23 @@ fun ParseMethod(owner: String, raw: ^json.JsonValue, index: I64, nodes: Set[Stri
     let key = owner + "." + m.name
     let expected = SpecialSignature(key)
     Require(!m.staticCall && (expected == "" || expected == Signature(m)), "Invalid method: " + key + " " + Signature(m))
+    // A cast can also hit a non-Node Object. The scene API returns an invalid
+    // handle for that case and the on-demand API retains the original Object.
+    if key == "RayCast3D.get_collider" || key == "ShapeCast3D.get_collider" { m.nodeResult = true }
     if !Managed(owner,m.name) {
         Require(m.args.Len() <= 4, "Too many arguments: " + key)
-        for a in m.args {
-            Require(a.ty != "Node" || a.required, "Optional Node argument needs a nullable binding: " + key)
-            _ = LinType(a.ty)
+        for i in 0..m.args.Len() {
+            var a = m.args[i]
+            if nodes.Has(a.ty) {
+                Require(a.required, "Optional Node argument needs a nullable binding: " + key)
+                a.node = true
+                m.args[i] = a
+            } else {
+                _ = LinType(a.ty)
+            }
+            Require(m.result != "String" || !TextType(a.ty), "UTF-8 input and output require separate buffers: " + key)
         }
+        Require(m.result != "StringName", "StringName needs a result adapter: " + key)
         if m.result != "void" && !m.nodeResult { _ = LinType(m.result) }
     }
     m
@@ -201,8 +229,28 @@ fun Accessors(cls: ^json.JsonValue, property: String) -> List[String] {
 
 fun PropertyCount() -> I64 {
     var total = 0
-    for t in Profile() { total += Words(t.properties).Len() }
+    for t in Profile() { total += Words(t.properties).Len() + Words(t.indexed).Len() }
     total
+}
+
+// Indexed properties such as OmniLight3D.omni_range use a pair of methods
+// declared on a base class. Validate against the selected MethodBinds so
+// the named accessors share the same ptrcall and the same Web route.
+fun ValidateIndexed(model: List[Target], t: Target, p: IndexedProperty) {
+    for owner in t.supers {
+        for base in model {
+            if base.name != owner { continue }
+            var indexType = ""
+            for m in base.methods {
+                if m.name == p.getter && m.args.Len() == 1 && m.result == p.ty { indexType = m.args[0].ty }
+            }
+            if indexType == "" || LinType(indexType) != "I64" { continue }
+            for m in base.methods {
+                if m.name == p.setter && Signature(m) == indexType + "," + p.ty + "->void" && p.index >= 0 { return }
+            }
+        }
+    }
+    Require(false, "Incompatible indexed property: " + t.name + "." + p.name)
 }
 
 fun Model(api: ^json.JsonValue) -> List[Target] {
@@ -228,7 +276,7 @@ fun Model(api: ^json.JsonValue) -> List[Target] {
         let cls = Named(classes,name)
         let supers = ancestry[i]
         let node = nodes.Has(name)
-        Require(node || IsResource(name) || name == "Object" || name == "Input" || name == "ResourceLoader", "Unexpected class: " + name)
+        Require(node || IsResource(name) || name == "Object" || name == "RefCounted" || name == "Input" || name == "ResourceLoader", "Unexpected class: " + name)
         if IsResource(name) { Require(Has(supers,"Resource"), "Not a resource: " + name) }
         let methods: List[Method] = []
         let selected = Words(spec.methods)
@@ -242,6 +290,12 @@ fun Model(api: ^json.JsonValue) -> List[Target] {
             index += 1
             methods.Push(ParseMethod(name, Named(cls.Get("methods"),n),index,nodes))
         }
+        let indexed: List[IndexedProperty] = []
+        for property in Words(spec.indexed) {
+            let p = Named(cls.Get("properties"),property)
+            indexed.Push(IndexedProperty{name:property;ty:Field(p,"type");index:Number(p,"index");
+                getter:Field(p,"getter");setter:Field(p,"setter")})
+        }
         let signals: List[String] = []
         if spec.signals != "" {
             for n in spec.signals.Split(" ") {
@@ -254,8 +308,9 @@ fun Model(api: ^json.JsonValue) -> List[Target] {
             }
         }
         result.Push(Target{ name:name; id:result.Len()+1; supers:supers; isNode:node;
-            canNew: node && cls.Get("is_instantiable").Stringify() == "true"; methods:methods; signals:signals })
+            canNew: (node || IsResource(name)) && cls.Get("is_instantiable").Stringify() == "true"; methods:methods; indexed:indexed; signals:signals })
     }
+    for t in result { for p in t.indexed { ValidateIndexed(result,t,p) } }
     result
 }
 

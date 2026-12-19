@@ -121,13 +121,13 @@ pub fun Main() -> I64 {
     let c = Read(args[1] + "/gdextension_interface.json")
     Validate(api, c)
     let model = Model(api)
-    let names = ["abi.lin", "interface.lin", "values.lin", "codes.lin", "tables.lin", "scene.lin", "schema.json"]
+    let names = ["abi.lin", "interface.lin", "values.lin", "codes.lin", "tables.lin", "routes.lin", "scene.lin", "schema.json"]
     let math = Values(api)
     let schema = WebSchema(model)
     // 传输格式或类型表不匹配时，首条命令前拒绝运行。完整包仍由宿主验证摘要。
     let revision = "0x" + hash.Sha256Hex("lin-scene-v2\n" + schema + math).Slice(0,7)
     let outputs = [Layout(c), Interface(c), math, Codes(model) + "\nconst REVISION: I32 = " + revision + "\n",
-        Tables(api,model), Scene(model), schema + "  \"revision\": \"" + revision + "\"\n}\n"]
+        Tables(api,model), Routes(model), Scene(model), schema + "  \"revision\": \"" + revision + "\"\n}\n"]
     for i in 0..names.Len() {
         let path = args[2] + "/" + names[i]
         let content = outputs[i]
