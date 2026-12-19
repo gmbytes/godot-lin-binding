@@ -67,6 +67,18 @@ fun TestSameNameDifferentOwner(t: ^testing.Test) {
 }
 
 @Test
+fun TestSceneNodeResults(t: ^testing.Test) {
+    let nodes: Set[String] = Set.New()
+    nodes.Add("Window")
+    let raw = json.JsonValue.Parse("{\"name\":\"get_window\",\"hash\":123,\"is_virtual\":false,\"is_vararg\":false,\"return_value\":{\"type\":\"Window\"}}")
+    let m = ParseMethod("Node",raw,1,nodes)
+    let code = Wrapper(m,"Node",false)
+    t.Assert(code.Contains("GetWindow(self) -> Window"),"Keep the selected subclass on the public API")
+    t.Assert(code.Contains("var value: USize") && code.Contains("Window{ id: NodeResult(value) }"),"Read one borrowed object pointer")
+    t.Assert(code.Contains("return Window{}"),"Failed lookups return a zero handle")
+}
+
+@Test
 fun TestBorrowedStrings(t: ^testing.Test) {
     let negative = Argument{ name:"negative_action"; ty:"StringName"; initial:"" }
     let positive = Argument{ name:"positive_action"; ty:"StringName"; initial:"" }

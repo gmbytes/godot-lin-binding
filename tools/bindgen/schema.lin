@@ -17,6 +17,7 @@ struct Method {
     hash: I64
     index: I64
     staticCall: Bool = false
+    nodeResult: Bool = false
 }
 
 struct Target {
@@ -123,6 +124,7 @@ fun SpecialSignature(key: String) -> String {
         "Node.get_node_or_null" => "NodePath->Node"
         "Node.add_child" => "Node,bool,enum::Node.InternalMode->void"
         "Node.remove_child" => "Node->void"
+        "Node.move_child" => "Node,int->void"
         "Node.get_parent" => "->Node"
         "Node2D.set_position" => "Vector2->void"
         "Control.set_position" => "Vector2,bool->void"
@@ -159,15 +161,19 @@ fun MethodInfoFor(owner: String, raw: ^json.JsonValue, index: I64) -> Method {
         staticCall:raw.Get("is_static").Stringify() == "true" }
 }
 
-fun ParseMethod(owner: String, raw: ^json.JsonValue, index: I64) -> Method {
-    let m = MethodInfoFor(owner,raw,index)
+fun ParseMethod(owner: String, raw: ^json.JsonValue, index: I64, nodes: Set[String]) -> Method {
+    var m = MethodInfoFor(owner,raw,index)
+    m.nodeResult = nodes.Has(m.result)
     let key = owner + "." + m.name
     let expected = SpecialSignature(key)
     Require(!m.staticCall && (expected == "" || expected == Signature(m)), "Invalid method: " + key + " " + Signature(m))
     if !Managed(owner,m.name) {
         Require(m.args.Len() <= 4, "Too many arguments: " + key)
-        for a in m.args { _ = LinType(a.ty) }
-        if m.result != "void" { _ = LinType(m.result) }
+        for a in m.args {
+            Require(a.ty != "Node" || a.required, "Optional Node argument needs a nullable binding: " + key)
+            _ = LinType(a.ty)
+        }
+        if m.result != "void" && !m.nodeResult { _ = LinType(m.result) }
     }
     m
 }
@@ -202,15 +208,26 @@ fun PropertyCount() -> I64 {
 fun Model(api: ^json.JsonValue) -> List[Target] {
     let result: List[Target] = []
     let classes = api.Get("classes")
+    // Discover all selected Node descendants before processing return types.
+    // A method may return a class declared later in the scene profile.
+    let profile = Profile()
+    let ancestry: List[List[String]] = []
+    let nodes: Set[String] = Set.New()
+    for spec in profile {
+        let supers = Parents(classes,spec.owner)
+        ancestry.Push(supers)
+        if Has(supers,"Node") { nodes.Add(spec.owner) }
+    }
     let seen: Set[String] = Set.New()
     var index = 0
-    for spec in Profile() {
+    for i in 0..profile.Len() {
+        let spec = profile[i]
         let name = spec.owner
         Require(!seen.Has(name), "Duplicate type: " + name)
         seen.Add(name)
         let cls = Named(classes,name)
-        let supers = Parents(classes,name)
-        let node = Has(supers,"Node")
+        let supers = ancestry[i]
+        let node = nodes.Has(name)
         Require(node || IsResource(name) || name == "Object" || name == "Input" || name == "ResourceLoader", "Unexpected class: " + name)
         if IsResource(name) { Require(Has(supers,"Resource"), "Not a resource: " + name) }
         let methods: List[Method] = []
@@ -223,7 +240,7 @@ fun Model(api: ^json.JsonValue) -> List[Target] {
             Require(!seen.Has(key), "Duplicate method: " + key)
             seen.Add(key)
             index += 1
-            methods.Push(ParseMethod(name, Named(cls.Get("methods"),n),index))
+            methods.Push(ParseMethod(name, Named(cls.Get("methods"),n),index,nodes))
         }
         let signals: List[String] = []
         if spec.signals != "" {

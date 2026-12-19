@@ -12,6 +12,21 @@ fun ValidBytes(data: *U8, size: I64) -> Bool {
     size >= 0 && size <= 2147483647 && (data as USize != 0 || size == 0)
 }
 
+// Move ordinary children, including negative positions and append-at-count.
+fun CanMoveChild(parent: Node, child: Node, index: I64) -> Bool {
+    if parent.id == 0 || child.id == 0 || child.GetParent().id != parent.id { return false }
+    let count = parent.GetChildCount() ?? -1
+    if count <= 0 || index < -count || index > count { return false }
+    // Internal controls use separate index ranges in Godot. Do not apply a
+    // public position to one of them, even when the parent also has UI nodes.
+    let total = parent.GetChildCountEx(true) ?? -1
+    if total == count { return true }
+    if total < count { return false }
+    let first = parent.GetChild(0).GetIndexEx(true) ?? -1
+    let current = child.GetIndexEx(true) ?? -1
+    first >= 0 && current >= first && current < first+count
+}
+
 def Node {
     pub fun AddChild(self, child: Node) -> Bool {
         self.id != 0 && child.id != 0 && self.id != child.id && ChangeParent(self.id, child.id, true)

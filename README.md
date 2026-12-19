@@ -1,6 +1,6 @@
 # godot-lin-binding
 
-用 Lin 0.16.0 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
+用 Lin 0.16.1 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
 
 ## 在项目中使用
 
@@ -49,7 +49,9 @@ fun BindButton(root: godot.Node) -> Bool {
 
 - 原生固定签名使用 `object_method_bind_ptrcall`。按需绑定复用基础表中的方法，额外的方法按需解析。每次通过 ID 和类标签确认对象有效，临时文本在同步调用结束后释放。
 - 主工程的 Web 与微信小游戏通过 `gd_typed` 传递按类型编码的参数和结果。两块 WASM 内存彼此独立。下文的独立裸构建示例有自己的精简宿主。
+- 返回的节点按 Godot 继承表保留具体类型。`root.GetWindow().GetSize()`、`root.GetViewport().GuiGetFocusOwner()` 可以连续调用。空结果对应零句柄，跨帧使用时仍需检查调用结果。`parent.MoveChild(child,index)` 接受同一父节点下的普通子节点，负索引从末尾计算。WASM 将借用的节点与持有的资源分开解析，交给宿主时都使用对象槽。
 - 动态方法和可变参数由 `V.Call` 走 Variant。签名明确的 `Variant` 参数可以直接按类型传递。主工程的 `V.AsArray()`、`V.AsDictionary()` 提供借用视图，不延长宿主值的寿命。
+- 主工程声明 `api_classes` 含 `Line2D` 后，可用 `road.SetPoints(points.AsSlice()[0..count])` 同步提交整段局部坐标。生成的实例方法复用 `Line2DApi.SetPoints`。最多 1024 个点时使用栈上缓冲，更大的切片使用显式申请和释放的非托管内存，单次上限 16 MiB。临时槽由方法内部释放。
 
 原生宿主通过 [lifecycle.lin](src/lifecycle.lin) 提供父节点类型、注册、清理和扩展信号名称四个函数。独立构建使用 `Node` 和基础信号表。主工程在临时编译目录选用自己的 `lifecycle.lin`，以 `Node2D` 接入通知、输入和按需信号，直接复用子模块的注册和连接代码。
 
@@ -71,19 +73,37 @@ fun BindButton(root: godot.Node) -> Bool {
 
 ## 调用和生命周期
 
-当前配置选取 39 个类、296 个 MethodBind 签名、86 组读写属性和 26 个信号。继承转发和默认参数会产生多个 Lin 入口，不能将入口数量当作 Godot 方法数。覆盖常用 2D、UI、资源、输入、定时器、音频、物理、动画和部分 3D API，具体范围见 [profile.lin](tools/bindgen/profile.lin)。
+持有场景节点的类型化句柄后，可以直接调用生成的实例方法。以下示例只用基础绑定。`SetPosition` 接收整数坐标，保留小数时用 `SetPositionV`。
+
+```lin
+import godot
+
+struct Actor {
+    node: godot.Node2D
+    body: godot.Sprite2D
+    hp: godot.ProgressBar
+}
+
+@NoGC
+fun Sync(actor: Actor, button: godot.Button, x: I32, y: I32, frame: I64, health: F64, visible: Bool) -> Bool {
+    actor.node.SetPosition(x,y) && actor.body.SetFrame(frame) &&
+        actor.hp.SetValue(health) && button.SetVisible(visible)
+}
+```
+
+当前配置选取 45 个类、325 个 MethodBind 签名、95 组读写属性和 26 个信号。继承转发和默认参数会产生多个 Lin 入口，不能将入口数量当作 Godot 方法数。覆盖常用 2D、UI、资源、输入、定时器、音频、物理、动画和部分 3D API，具体范围见 [profile.lin](tools/bindgen/profile.lin)。
 
 - **值与错误**　在 Godot 主线程调用。数值和结构体读回使用可选值，`.None` 表示失败。`false`、`0`、空文本可以是有效结果。找不到节点或类型不匹配时返回零句柄。`AsNode()` 用于向上转换，`Node.AsNode2D()` 会检查实际类型。
 - **UTF-8**　`*Utf8` 接口的长度单位是字节。调用者保证缓冲区在同步调用期间有效。`GetTextUtf8` 返回所需字节数，空间不足不写入，不补结尾零，失败返回 `-1`。`BorrowBytes` 借用 Godot Variant，跨调用的数据应由宿主复制。`ReturnWords` 写入由 Godot 管理的数组。
 - **场景树**　`New()` 或 `PackedScene.Instantiate()` 创建未挂载节点。`AddChild` 后由树管理。已挂载的节点可用 `QueueFree` 延迟释放，或先 `RemoveChild` 再 `FreeDetached`。同步释放仅允许无父节点、未入树、未排队删除的节点。不要持久化句柄。
 - **资源**　`ResourceLoader` 可加载 PackedScene、Texture2D、AudioStream 和 Mesh。一次成功加载持有一份引用。用完调用一次 `Release()`，句柄副本共享释放权。实例化后的场景独立存在。原生每个扩展、Web 每个宿主最多同时持有 128 份资源引用。
 - **信号**　`Connect`、`IsConnected`、`Disconnect` 使用相同的源、信号、接收者与正整数命令号。接收者必须是 `LinHost`。`Callable.Call()` 可直接触发。回调为 `dispatch(command, payload, 0)`，无参数时 payload 为 0，布尔值为 0 或 1，节点参数为当前会话的节点句柄。每个原生扩展或 Web 宿主最多 256 个同时连接。重开和释放宿主时应清理连接。
-- **原生**　通过 [Start、Register 和 Stop](src/native.lin) 初始化扩展，提供实例和回调。主线程按 ID 重新解析对象，调用缓存的 MethodBind。见[最小扩展入口](tests/probe/src/native.lin)与[加载配置](tests/project/probe.gdextension)。
+- **原生**　通过 [Start、Register 和 Stop](src/native.lin) 初始化扩展，提供实例和回调。[节点记录](src/instances.lin)只在主线程使用。首次调用按完整实例 ID 查找并注册引擎释放回调，后续调用核对 ID 和类标签。4096 个槽位发生冲突时走 ObjectDB 查询。释放时清空对应记录，扩展卸载前解绑。游戏代码只持有 ID。见[最小扩展入口](tests/probe/src/native.lin)与[加载配置](tests/project/probe.gdextension)。
 - **Web 与微信**　集成 [bridge.js](web/bridge.js)、[scene.gd](web/scene.gd) 与 `schema.json`。`CheckProtocol()` 在启动时核对版本。`gd_move`、`gd_label` 和 `gd_flag` 返回入队状态，宿主按序执行批次。同步查询、读回及生命周期操作会先刷新之前的写入，按请求编号接收结果。每个页面一个 Lin 主实例。
 
 ## 生成与验证
 
-安装 just 和 Lin 0.16.0。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。Just 直接调用 Lin 和 Godot。自动化测试使用 Node.js 24 内置模块，`just smoke` 在 `bin/` 内新建临时工程，核对运行日志后清理。
+安装 just 和 Lin 0.16.1。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。Just 直接调用 Lin 和 Godot。自动化测试使用 Node.js 24 内置模块，`just smoke` 在 `bin/` 内新建临时工程，核对运行日志后清理。
 
 | 命令 | 用途 |
 |---|---|
@@ -99,6 +119,6 @@ fun BindButton(root: godot.Node) -> Bool {
 
 ## 主工程的跨平台检查
 
-在 [godot-lin](https://github.com/gmbytes/godot-lin) 根目录运行 `just binding-all`，对 Windows、Linux、Android x86_64 与 ARM64、macOS ARM64、iOS ARM64 和 WASM 做七目标裸构建。Linux 和 Android 使用 Lin 0.16.0 的 [ELF 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/native/lin_0_16_0_elf.patch)，iOS 静态库使用 [Apple 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/apple/lin_0_16_0_apple.patch)。macOS 动态库使用官方编译器。`just binding-scenes` 在 Windows Godot、Chrome WebGL 2 和模拟微信宿主中运行同一组场景。交叉编译与浏览器模拟不能替代真机验收。
+在 [godot-lin](https://github.com/gmbytes/godot-lin) 根目录运行 `just binding-all`，对 Windows、Linux、Android x86_64 与 ARM64、macOS ARM64、iOS ARM64 和 WASM 做七目标裸构建。Windows、Linux 和 Android 游戏使用 Lin 0.16.1 的 [原生补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/native/lin_0_16_1_native.patch)，iOS 静态库使用 [Apple 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/apple/lin_0_16_1_apple.patch)。macOS 动态库使用官方编译器。`just binding-scenes` 在 Windows Godot、Chrome WebGL 2 和模拟微信宿主中运行同一组场景。交叉编译与浏览器模拟不能替代真机验收。
 
 本仓库沿用 [Apache-2.0](LICENSE) 许可。

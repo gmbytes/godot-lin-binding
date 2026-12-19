@@ -61,7 +61,7 @@
         case "String":
         case "StringName": return text(view.getUint32(p,true),view.getUint32(p+stride,true));
       }
-      if (resources.has(type)) return view.getUint32(p,true);
+      if (type === "Node" || resources.has(type)) return view.getUint32(p,true);
       if (!width[type]) throw new TypeError("Unsupported Godot parameter " + type);
       const values = [];
       for (let i=0;i<width[type];i++) values.push(type.endsWith("i") ?

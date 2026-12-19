@@ -70,6 +70,11 @@ fun ReadText(id: I64, op: I32, data: *U8, size: I64) -> I64 {
 
 fun NodeResult(slot: USize) -> I64 { slot as I64 }
 
+fun NodeArgument(id: I64) -> USize {
+    if !ValidNode(id,TYPE_NODE) { return 0 }
+    id as USize
+}
+
 fun ValidNode(id: I64, kind: I32) -> Bool {
     IsSlot(id) && HostScene(1,id as I32,kind,0,0) == 1
 }

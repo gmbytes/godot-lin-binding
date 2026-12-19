@@ -182,6 +182,9 @@ func _decode(kind: String, v):
         "int": return int(v)
         "bool","float","String": return v
         "StringName": return StringName(v)
+        "Node":
+            var node = slots.get(int(v))
+            if is_instance_valid(node) and node is Node: return node
         "Texture2D","PackedScene","AudioStream","Mesh":
             var resource = refs.get(int(v))
             if resource and resource.is_class(kind): return resource

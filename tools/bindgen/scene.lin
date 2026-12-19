@@ -8,14 +8,14 @@ fun Name(m: Method) -> String {
 
 fun Result(m: Method) -> String {
     if m.result == "void" { return "Bool" }
-    if m.result == "Node" { return "Node" }
+    if m.nodeResult { return m.result }
     if m.result == "String" { return "I64" }
     "?" + LinType(m.result)
 }
 
 fun Failure(m: Method) -> String {
     if m.result == "void" { return "false" }
-    if m.result == "Node" { return "Node{}" }
+    if m.nodeResult { return m.result + "{}" }
     if m.result == "String" { return "-1" }
     ".None"
 }
@@ -60,6 +60,11 @@ fun Body(m: Method, owner: String) -> String {
         let flag = if m.name == "set_visible" { "1" } else { "2" }
         return "        self.id != 0 && SetFlag(self.id, " + flag + ", p" + Pascal(m.args[0].name) + ")\n"
     }
+    if m.owner == "Node" && m.name == "move_child" {
+        let child = "p" + Pascal(m.args[0].name)
+        let index = "p" + Pascal(m.args[1].name)
+        out.Append("        if !CanMoveChild(self," + child + "," + index + ") { return false }\n")
+    }
     var cleanup = ""
     for i in 0..m.args.Len() {
         let a = m.args[i]
@@ -71,6 +76,9 @@ fun Body(m: Method, owner: String) -> String {
             out.Append("        var " + v + " = TextArg{}\n")
             out.Append("        if !InitText(&" + v + ", data" + TextPrefix(m,a) + ", size" + TextPrefix(m,a) + ", " + k + ")" + fail)
             cleanup = "DropText(&" + v + ", " + k + "); " + cleanup
+        } else if a.ty == "Node" {
+            out.Append("        var " + v + " = NodeArgument(" + p + ".id)\n")
+            out.Append("        if " + v + " == 0" + fail)
         } else if IsResource(a.ty) {
             out.Append("        var " + v + " = ResourcePtr(" + p + ".id, " + Id(a.ty) + ")\n")
             out.Append("        if " + v + " == 0" + fail)
@@ -90,9 +98,9 @@ fun Body(m: Method, owner: String) -> String {
             out.Append("        let ok = " + prefix + "0)\n        " + cleanup + "ok\n")
         }
     } else {
-        out.Append(PtrResult(m.result))
+        out.Append(PtrResult(if m.nodeResult { "Node" } else { m.result }))
         out.Append("        let ok = " + prefix + "(&value) as USize)\n        " + cleanup + "if !ok { return " + Failure(m) + " }\n")
-        let result = if m.result == "Node" { "Node{ id: NodeResult(value) }" } else if m.result == "bool" { ".Some(value != 0)" } else { ".Some(value)" }
+        let result = if m.nodeResult { m.result + "{ id: NodeResult(value) }" } else if m.result == "bool" { ".Some(value != 0)" } else { ".Some(value)" }
         out.Append("        " + result + "\n")
     }
     out.Build()

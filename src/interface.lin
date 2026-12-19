@@ -14,6 +14,8 @@ unsafe var ptr_classdb_construct_object3: USize = 0
 unsafe var ptr_object_set_instance: USize = 0
 unsafe var ptr_classdb_get_class_tag: USize = 0
 unsafe var ptr_variant_get_ptr_builtin_method: USize = 0
+unsafe var ptr_object_get_instance_binding: USize = 0
+unsafe var ptr_object_free_instance_binding: USize = 0
 unsafe var ptr_classdb_register_extension_class6: USize = 0
 unsafe var ptr_classdb_register_extension_class_method: USize = 0
 unsafe var ptr_classdb_unregister_extension_class: USize = 0
@@ -49,6 +51,8 @@ fun ClearInterface() {
     ptr_object_set_instance = 0
     ptr_classdb_get_class_tag = 0
     ptr_variant_get_ptr_builtin_method = 0
+    ptr_object_get_instance_binding = 0
+    ptr_object_free_instance_binding = 0
     ptr_classdb_register_extension_class6 = 0
     ptr_classdb_register_extension_class_method = 0
     ptr_classdb_unregister_extension_class = 0
@@ -96,6 +100,10 @@ fun LoadInterface(proc: USize) -> Bool {
     if ptr_classdb_get_class_tag == 0 { ClearInterface(); return false }
     ptr_variant_get_ptr_builtin_method = get(ffi.CStr("variant_get_ptr_builtin_method"))
     if ptr_variant_get_ptr_builtin_method == 0 { ClearInterface(); return false }
+    ptr_object_get_instance_binding = get(ffi.CStr("object_get_instance_binding"))
+    if ptr_object_get_instance_binding == 0 { ClearInterface(); return false }
+    ptr_object_free_instance_binding = get(ffi.CStr("object_free_instance_binding"))
+    if ptr_object_free_instance_binding == 0 { ClearInterface(); return false }
     ptr_classdb_register_extension_class6 = get(ffi.CStr("classdb_register_extension_class6"))
     if ptr_classdb_register_extension_class6 == 0 { ClearInterface(); return false }
     ptr_classdb_register_extension_class_method = get(ffi.CStr("classdb_register_extension_class_method"))
@@ -183,6 +191,14 @@ fun F_classdb_get_class_tag() -> ffi.CFunc[(*USize) -> USize] {
 
 fun F_variant_get_ptr_builtin_method() -> ffi.CFunc[(I32, *USize, I64) -> USize] {
     ptr_variant_get_ptr_builtin_method as ffi.CFunc[(I32, *USize, I64) -> USize]
+}
+
+fun F_object_get_instance_binding() -> ffi.CFunc[(USize, USize, *InstanceCallbacks) -> USize] {
+    ptr_object_get_instance_binding as ffi.CFunc[(USize, USize, *InstanceCallbacks) -> USize]
+}
+
+fun F_object_free_instance_binding() -> ffi.CFunc[(USize, USize) -> Unit] {
+    ptr_object_free_instance_binding as ffi.CFunc[(USize, USize) -> Unit]
 }
 
 fun F_classdb_register_extension_class6() -> ffi.CFunc[(USize, *USize, *USize, *ClassInfo) -> Unit] {

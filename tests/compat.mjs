@@ -22,12 +22,14 @@ function run(exe,args,expected) {
         assert.match(text,expected)
     } else assert.equal(result.status,0,text)
 }
+let rejected=0
 function reject(file,change,error) {
     const original=read(file)
     const data=JSON.parse(original)
     change(data)
     write(file,JSON.stringify(data))
     run(generator,[dir,'src','check'],error)
+    rejected++
     write(file,original)
 }
 try {
@@ -42,6 +44,7 @@ try {
     }
     reject(api,x=>x.header.precision='double',/single precision/)
     reject(api,x=>get(x.classes,'Control').inherits='Control',/Cyclic inheritance/)
+    reject(api,x=>get(get(x.classes,'Node').methods,'move_child').arguments[0].type='int',/Invalid method: Node.move_child/)
     reject(api,x=>get(get(x.classes,'Node2D').methods,'set_position').hash++,/Outdated binding: .*tables.lin/)
     reject(api,x=>get(get(x.classes,'Control').methods,'set_position').arguments.pop(),/Invalid method: Control.set_position/)
     reject(api,x=>get(get(x.classes,'Sprite2D').properties,'frame').type='String',/Incompatible property: Sprite2D.frame/)
@@ -51,6 +54,9 @@ try {
     reject(api,x=>get(x.builtin_classes,'Dictionary').has_destructor=false,/Unexpected ptrcall layout/)
     reject(api,x=>get(x.builtin_classes,'Array').constructors[0].index=1,/Missing default constructor/)
     reject(abi,x=>get(x.types,'GDExtensionCallableCustomCall').arguments.pop(),/Callback signature changed/)
+    reject(abi,x=>get(x.types,'GDExtensionInstanceBindingFreeCallback').arguments.pop(),/Callback signature changed/)
+    reject(abi,x=>get(x.types,'GDExtensionInstanceBindingCallbacks').members.pop(),/Layout changed/)
+    reject(abi,x=>get(x.types,'GDExtensionVariantGetInternalPtrFunc').arguments.pop(),/Callback signature changed/)
     reject(abi,x=>get(x.types,'GDExtensionCallError').members.pop(),/Layout changed/)
     reject(abi,x=>get(get(x.types,'GDExtensionVariantType').values,'GDEXTENSION_VARIANT_TYPE_CALLABLE').value++,/Unexpected Variant tag/)
     reject(abi,x=>get(x.interface,'object_method_bind_ptrcall').name='removed',/Missing definition/)
@@ -69,7 +75,7 @@ try {
         run(compiler,['check',dir],/SEM041.*@NoGC/)
         fs.writeFileSync(target,clean)
     }
-    console.log('PASS deterministic generation, 14 incompatible API fixtures and NoGC rejection in',generated.length,'generated files')
+    console.log('PASS deterministic generation,',rejected,'incompatible API fixtures and NoGC rejection in',generated.length,'generated files')
 } finally {
     assert.equal(path.dirname(dir),bin)
     await fs.promises.rm(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200})

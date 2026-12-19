@@ -1,4 +1,4 @@
-//! 所有原生调用都在 Godot 主线程执行。只缓存类型和 MethodBind，场景对象始终按实例 ID 重新获取。
+//! 所有原生调用都在 Godot 主线程执行。节点接收者由实例 ID、类型和引擎释放回调共同校验。
 @file:When(BuildTarget.ARCH != .Wasm32)
 @file:NoGC
 @file:Unsafe
@@ -40,6 +40,7 @@ fun ClearTables() {
     for i in 1..methods.Len() { methods[i] = 0; owners[i] = 0 }
 }
 
+@Inline
 fun InstanceId(obj: USize) -> I64 {
     if obj == 0 { return 0 }
     let id = F_object_get_instance_id()
@@ -48,12 +49,19 @@ fun InstanceId(obj: USize) -> I64 {
 
 fun NodeResult(obj: USize) -> I64 { InstanceId(obj) }
 
+fun NodeArgument(id: I64) -> USize {
+    if !registered { return 0 }
+    NodeReceiver(id,tags[TYPE_NODE])
+}
+
+@Inline
 fun Resolve(id: I64) -> USize {
     if !registered || id == 0 { return 0 }
     let find = F_object_get_instance_from_id()
     find(id)
 }
 
+@Inline
 fun AsClass(obj: USize, tag: USize) -> USize {
     if obj == 0 || tag == 0 { return 0 }
     let check = F_object_cast_to()
@@ -62,6 +70,7 @@ fun AsClass(obj: USize, tag: USize) -> USize {
 
 fun ValidNode(id: I64, kind: I32) -> Bool { AsClass(Resolve(id), tags[kind]) != 0 }
 
+@Inline
 fun ResolveOwner(id: I64, kind: I32) -> USize {
     if !registered { return 0 }
     if kind == TYPE_INPUT || kind == TYPE_RESOURCELOADER {
@@ -71,15 +80,17 @@ fun ResolveOwner(id: I64, kind: I32) -> USize {
     if kind == TYPE_PACKEDSCENE || kind == TYPE_TEXTURE2D || kind == TYPE_AUDIOSTREAM || kind == TYPE_MESH {
         return ResourcePtr(id, kind)
     }
-    if kind == TYPE_OBJECT && !ValidNode(id,TYPE_NODE) { return 0 }
-    AsClass(Resolve(id), tags[kind])
+    // The scene profile only forwards Object methods on Node handles.
+    NodeReceiver(id,tags[if kind == TYPE_OBJECT { TYPE_NODE } else { kind }])
 }
 
+@Inline
 fun Call(id: I64, op: I32, args: USize, result: USize) -> Bool {
-    if !registered || methods[op] == 0 { return false }
+    let method = methods[op]
+    if method == 0 { return false }
     let obj = ResolveOwner(id, owners[op])
     if obj == 0 { return false }
-    Invoke(methods[op], obj, args, result)
+    Invoke(method, obj, args, result)
     true
 }
 
@@ -153,10 +164,12 @@ fun WriteLabel(id: I64, data: *U8, size: I64) -> Bool {
     ok
 }
 
+@Inline
 fun Move(id: I64, x: I32, y: I32) -> Bool {
     Node2D{ id:id }.SetPositionV(Vector2.New(x as F32,y as F32))
 }
 
+@Inline
 fun SetFlag(id: I64, key: I32, value: Bool) -> Bool {
     var flag: U8 = if value { 1 } else { 0 }
     var arg = (&flag) as USize

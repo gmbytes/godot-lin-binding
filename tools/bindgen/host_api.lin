@@ -17,17 +17,30 @@ fun MathBindings() -> String {
     for name in ValueNames() {
         let kind = WireType(name).ToString()
         output.Append("pub fun Box" + name + "(value: " + name + ") -> V {\n")
-        output.Append("    var raw = value\n    V{slot:StackPut(" + kind + ",(&raw) as USize,SizeOf[" + name + "]() as I32)}\n}\n")
+        output.Append("    var raw = value\n    V{slot:StackPack(" + kind + ",(&raw) as USize,SizeOf[" + name + "]() as I32)}\n}\n")
     }
     output.Append("def V {\n")
     for name in ValueNames() {
         let kind = WireType(name).ToString()
         output.Append("    pub fun As" + name + "(self) -> ?" + name + " {\n")
         output.Append("        var value = " + name + "{}\n        let n = SizeOf[" + name + "]() as I32\n")
-        output.Append("        if StackGet(self.slot," + kind + ",(&value) as USize,n) != n { return .None }\n        .Some(value)\n    }\n")
+        output.Append("        if StackUnpack(self.slot," + kind + ",(&value) as USize,n) != n { return .None }\n        .Some(value)\n    }\n")
     }
     output.Append("}\n")
     output.Build()
+}
+
+// The hosted binding can borrow a PackedVector2Array slot for the duration of
+// this call. Keep the ordinary ClassDB method as the single ABI implementation.
+fun LinePoints(cls: ^json.JsonValue) -> String {
+    let m = MethodInfoFor("Line2D",Named(cls.Get("methods"),"set_points"),0)
+    Require(Signature(m) == "PackedVector2Array->void" && !m.staticCall,"Unexpected Line2D.set_points")
+    "def Line2D {\n" +
+        "    pub fun SetPoints(self, points: Slice[Vector2]) -> Bool {\n" +
+        "        let mark = Mark()\n        defer { ReleaseTo(mark) }\n" +
+        "        let receiver = Obj(self.id)\n        if receiver.slot == 0 { return false }\n" +
+        "        let value = BoxPoints(points)\n" +
+        "        value.slot != 0 && Line2DApi.SetPoints(receiver,value)\n    }\n}\n"
 }
 
 fun ApiType(ty: String, input: Bool) -> String {
@@ -325,6 +338,7 @@ pub fun HostBindings(root: String, request: List[String], all: Bool, web: Bool) 
                 connected += 1
             }
             out.Append("}\n")
+            if name == "Line2D" { out.Append(LinePoints(cls)) }
             for group in Rows(cls.Get("enums")) {
                 for value in Rows(group.Get("values")) {
                     out.Append("pub const API_" + name.ToUpper() + "_" + Field(value,"name") + " = " + Number(value,"value").ToString() + "\n")

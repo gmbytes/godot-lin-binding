@@ -143,6 +143,6 @@ pub fun Main() -> I64 {
             RequireIo(fs.WriteText(path, content))
         }
     }
-    Println("Godot.Lin: 69 ABI field offsets, " + Count(model).ToString() + " MethodBind hashes, " + model.Len().ToString() + " classes, " + PropertyCount().ToString() + " properties, " + SignalCount(model).ToString() + " signals, " + Functions().Len().ToString() + " C functions")
+    Println("Godot.Lin: 72 ABI field offsets, " + Count(model).ToString() + " MethodBind hashes, " + model.Len().ToString() + " classes, " + PropertyCount().ToString() + " properties, " + SignalCount(model).ToString() + " signals, " + Functions().Len().ToString() + " C functions")
     0
 }

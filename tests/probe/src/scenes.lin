@@ -44,10 +44,13 @@ fun Life() -> I32 {
     let child = godot.Sprite2D.New()
     let root = receiver
     let before = root.GetChildCount() ?? -1
+    if !root.GetWindow().IsValid() || !root.GetViewport().IsValid() || root.GetWindow().GetSize() == .None { return -213 }
     if before < 0 || !child.IsValid() || child.GetParent().id != 0 { return -201 }
     if !root.AddChild(child.AsNode()) || !(child.IsInsideTree() ?? false) { return -202 }
     if child.GetParent().id != root.id || child.FreeDetached() || root.AddChild(child.AsNode()) { return -203 }
     if (root.GetChildCount() ?? -1) != before + 1 || root.GetChild(before).id != child.id { return -204 }
+    if !root.MoveChild(child.AsNode(),0) || root.GetChild(0).id != child.id ||
+        !root.MoveChild(child.AsNode(),-1) || root.GetChild(before).id != child.id { return -212 }
     let tex = godot.ResourceLoader.LoadTexture2DUtf8(ffi.CStr("res://paint.tres") as *U8, 16)
     if !tex.IsValid() || (tex.GetWidth() ?? 0) != 32 || !child.SetTexture(tex) { return -205 }
     if !tex.Release() || tex.Release() || tex.IsValid() || child.SetTexture(tex) { return -206 }

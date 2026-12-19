@@ -71,8 +71,7 @@ fun Notify(ticket: USize, args: *USize, n: I64, result: USize, err: *CallError) 
     if n == 1 {
         let kind = Kind(args[0])
         if kind == 1 {
-            let get = F_get_variant_to_type_constructor()
-            let read = get(1) as ffi.CFunc[(*U8,USize) -> Unit]
+            let read = variantOps[1].unpack as ffi.CFunc[(*U8,USize) -> Unit]
             var flag: U8 = 0
             read(&flag,args[0])
             payload = flag as I64
@@ -99,8 +98,7 @@ fun SendCommand(id: I64, command: I32, payload: I64) -> Bool {
     var receiver = HostReceiver(id)
     if receiver == 0 || command <= 0 { return false }
     var object: Array[USize,3] = Array.Zero()
-    let wrap = F_get_variant_from_type_constructor()
-    let pack = wrap(24) as ffi.CFunc[(USize,*USize) -> Unit]
+    let pack = variantOps[24].pack as ffi.CFunc[(USize,*USize) -> Unit]
     pack(object.AsPtr() as USize,&receiver)
     var op: Array[USize,3] = Array.Zero()
     var first: Array[USize,3] = Array.Zero()

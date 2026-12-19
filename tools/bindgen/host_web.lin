@@ -32,7 +32,9 @@ pub fun WebRoutes(api: ^json.JsonValue) -> String {
         let method = Text(row[1])
         let returns = WireType(Text(row[3]))
         var extra = ""
-        for arg in Rows(row[2]) { extra += "," + WireType(Text(arg)).ToString() }
+        for arg in Rows(row[2]) {
+            extra += "," + (if Text(arg) == "Node" { "WEB_NODE_ID" } else { WireType(Text(arg)).ToString() })
+        }
         out.Append("    if op == "+i.ToString()+" { return WebCall(id,args,result,"+Quote(owner)+","+Quote(method)+","+returns.ToString()+extra+") }\n")
     }
     out.Append("    false\n}\n")

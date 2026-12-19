@@ -54,6 +54,30 @@ pub struct ProgressBar {
     pub id: I64 = 0
 }
 
+pub struct Line2D {
+    pub id: I64 = 0
+}
+
+pub struct GridContainer {
+    pub id: I64 = 0
+}
+
+pub struct BoxContainer {
+    pub id: I64 = 0
+}
+
+pub struct CanvasLayer {
+    pub id: I64 = 0
+}
+
+pub struct Viewport {
+    pub id: I64 = 0
+}
+
+pub struct Window {
+    pub id: I64 = 0
+}
+
 pub struct Camera2D {
     pub id: I64 = 0
 }
@@ -222,6 +246,9 @@ def Label {
     pub fun ReleaseFocus(self) -> Bool { self.AsControl().ReleaseFocus() }
     pub fun HasFocus(self) -> ?Bool { self.AsControl().HasFocus() }
     pub fun HasFocusEx(self, pIgnoreHiddenFocus: Bool) -> ?Bool { self.AsControl().HasFocusEx(pIgnoreHiddenFocus) }
+    pub fun SetBegin(self, pPosition: Vector2) -> Bool { self.AsControl().SetBegin(pPosition) }
+    pub fun SetEnd(self, pPosition: Vector2) -> Bool { self.AsControl().SetEnd(pPosition) }
+    pub fun GetFocusModeWithOverride(self) -> ?I64 { self.AsControl().GetFocusModeWithOverride() }
     pub fun GetCustomMinimumSize(self) -> ?Vector2 { self.AsControl().GetCustomMinimumSize() }
     pub fun SetCustomMinimumSize(self, pSize: Vector2) -> Bool { self.AsControl().SetCustomMinimumSize(pSize) }
     pub fun GetRotation(self) -> ?F64 { self.AsControl().GetRotation() }
@@ -232,6 +259,10 @@ def Label {
     pub fun SetPivotOffset(self, pPivotOffset: Vector2) -> Bool { self.AsControl().SetPivotOffset(pPivotOffset) }
     pub fun GetMouseFilter(self) -> ?I64 { self.AsControl().GetMouseFilter() }
     pub fun SetMouseFilter(self, pFilter: I64) -> Bool { self.AsControl().SetMouseFilter(pFilter) }
+    pub fun GetMouseBehaviorRecursive(self) -> ?I64 { self.AsControl().GetMouseBehaviorRecursive() }
+    pub fun SetMouseBehaviorRecursive(self, pMouseBehaviorRecursive: I64) -> Bool { self.AsControl().SetMouseBehaviorRecursive(pMouseBehaviorRecursive) }
+    pub fun GetFocusBehaviorRecursive(self) -> ?I64 { self.AsControl().GetFocusBehaviorRecursive() }
+    pub fun SetFocusBehaviorRecursive(self, pFocusBehaviorRecursive: I64) -> Bool { self.AsControl().SetFocusBehaviorRecursive(pFocusBehaviorRecursive) }
     pub fun Resized(self) -> Signal { Signal{ source: self.id; kind: 5 } }
     pub fun MouseEntered(self) -> Signal { Signal{ source: self.id; kind: 6 } }
     pub fun MouseExited(self) -> Signal { Signal{ source: self.id; kind: 7 } }
@@ -239,6 +270,7 @@ def Label {
     pub fun FocusExited(self) -> Signal { Signal{ source: self.id; kind: 9 } }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -257,10 +289,13 @@ def Label {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -270,6 +305,8 @@ def Label {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -382,6 +419,7 @@ def Node2D {
     }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -400,10 +438,13 @@ def Node2D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -413,6 +454,8 @@ def Node2D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -473,6 +516,9 @@ def Button {
     pub fun ReleaseFocus(self) -> Bool { self.AsControl().ReleaseFocus() }
     pub fun HasFocus(self) -> ?Bool { self.AsControl().HasFocus() }
     pub fun HasFocusEx(self, pIgnoreHiddenFocus: Bool) -> ?Bool { self.AsControl().HasFocusEx(pIgnoreHiddenFocus) }
+    pub fun SetBegin(self, pPosition: Vector2) -> Bool { self.AsControl().SetBegin(pPosition) }
+    pub fun SetEnd(self, pPosition: Vector2) -> Bool { self.AsControl().SetEnd(pPosition) }
+    pub fun GetFocusModeWithOverride(self) -> ?I64 { self.AsControl().GetFocusModeWithOverride() }
     pub fun GetCustomMinimumSize(self) -> ?Vector2 { self.AsControl().GetCustomMinimumSize() }
     pub fun SetCustomMinimumSize(self, pSize: Vector2) -> Bool { self.AsControl().SetCustomMinimumSize(pSize) }
     pub fun GetRotation(self) -> ?F64 { self.AsControl().GetRotation() }
@@ -483,6 +529,10 @@ def Button {
     pub fun SetPivotOffset(self, pPivotOffset: Vector2) -> Bool { self.AsControl().SetPivotOffset(pPivotOffset) }
     pub fun GetMouseFilter(self) -> ?I64 { self.AsControl().GetMouseFilter() }
     pub fun SetMouseFilter(self, pFilter: I64) -> Bool { self.AsControl().SetMouseFilter(pFilter) }
+    pub fun GetMouseBehaviorRecursive(self) -> ?I64 { self.AsControl().GetMouseBehaviorRecursive() }
+    pub fun SetMouseBehaviorRecursive(self, pMouseBehaviorRecursive: I64) -> Bool { self.AsControl().SetMouseBehaviorRecursive(pMouseBehaviorRecursive) }
+    pub fun GetFocusBehaviorRecursive(self) -> ?I64 { self.AsControl().GetFocusBehaviorRecursive() }
+    pub fun SetFocusBehaviorRecursive(self, pFocusBehaviorRecursive: I64) -> Bool { self.AsControl().SetFocusBehaviorRecursive(pFocusBehaviorRecursive) }
     pub fun Resized(self) -> Signal { Signal{ source: self.id; kind: 5 } }
     pub fun MouseEntered(self) -> Signal { Signal{ source: self.id; kind: 6 } }
     pub fun MouseExited(self) -> Signal { Signal{ source: self.id; kind: 7 } }
@@ -490,6 +540,7 @@ def Button {
     pub fun FocusExited(self) -> Signal { Signal{ source: self.id; kind: 9 } }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -508,10 +559,13 @@ def Button {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -521,6 +575,8 @@ def Button {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -618,6 +674,48 @@ def Node {
     }
     pub fun AsProgressBar(self) -> ProgressBar {
         ProgressBar{ id: if ValidNode(self.id, TYPE_PROGRESSBAR) { self.id } else { 0 } }
+    }
+    pub unsafe fun GetLine2DUtf8(self, data: *U8, size: I64) -> Line2D {
+        if self.id == 0 || !ValidBytes(data, size) { return Line2D{} }
+        Line2D{ id: Lookup(self.id, data, size, TYPE_LINE2D) }
+    }
+    pub fun AsLine2D(self) -> Line2D {
+        Line2D{ id: if ValidNode(self.id, TYPE_LINE2D) { self.id } else { 0 } }
+    }
+    pub unsafe fun GetGridContainerUtf8(self, data: *U8, size: I64) -> GridContainer {
+        if self.id == 0 || !ValidBytes(data, size) { return GridContainer{} }
+        GridContainer{ id: Lookup(self.id, data, size, TYPE_GRIDCONTAINER) }
+    }
+    pub fun AsGridContainer(self) -> GridContainer {
+        GridContainer{ id: if ValidNode(self.id, TYPE_GRIDCONTAINER) { self.id } else { 0 } }
+    }
+    pub unsafe fun GetBoxContainerUtf8(self, data: *U8, size: I64) -> BoxContainer {
+        if self.id == 0 || !ValidBytes(data, size) { return BoxContainer{} }
+        BoxContainer{ id: Lookup(self.id, data, size, TYPE_BOXCONTAINER) }
+    }
+    pub fun AsBoxContainer(self) -> BoxContainer {
+        BoxContainer{ id: if ValidNode(self.id, TYPE_BOXCONTAINER) { self.id } else { 0 } }
+    }
+    pub unsafe fun GetCanvasLayerUtf8(self, data: *U8, size: I64) -> CanvasLayer {
+        if self.id == 0 || !ValidBytes(data, size) { return CanvasLayer{} }
+        CanvasLayer{ id: Lookup(self.id, data, size, TYPE_CANVASLAYER) }
+    }
+    pub fun AsCanvasLayer(self) -> CanvasLayer {
+        CanvasLayer{ id: if ValidNode(self.id, TYPE_CANVASLAYER) { self.id } else { 0 } }
+    }
+    pub unsafe fun GetViewportUtf8(self, data: *U8, size: I64) -> Viewport {
+        if self.id == 0 || !ValidBytes(data, size) { return Viewport{} }
+        Viewport{ id: Lookup(self.id, data, size, TYPE_VIEWPORT) }
+    }
+    pub fun AsViewport(self) -> Viewport {
+        Viewport{ id: if ValidNode(self.id, TYPE_VIEWPORT) { self.id } else { 0 } }
+    }
+    pub unsafe fun GetWindowUtf8(self, data: *U8, size: I64) -> Window {
+        if self.id == 0 || !ValidBytes(data, size) { return Window{} }
+        Window{ id: Lookup(self.id, data, size, TYPE_WINDOW) }
+    }
+    pub fun AsWindow(self) -> Window {
+        Window{ id: if ValidNode(self.id, TYPE_WINDOW) { self.id } else { 0 } }
     }
     pub unsafe fun GetCamera2DUtf8(self, data: *U8, size: I64) -> Camera2D {
         if self.id == 0 || !ValidBytes(data, size) { return Camera2D{} }
@@ -764,6 +862,18 @@ def Node {
         if !ok { return Node{} }
         Node{ id: NodeResult(value) }
     }
+    pub fun GetWindow(self) -> Window {
+        var value: USize = 0
+        let ok = Call(self.id, OP_NODE_GET_WINDOW, 0, (&value) as USize)
+        if !ok { return Window{} }
+        Window{ id: NodeResult(value) }
+    }
+    pub fun GetViewport(self) -> Viewport {
+        var value: USize = 0
+        let ok = Call(self.id, OP_NODE_GET_VIEWPORT, 0, (&value) as USize)
+        if !ok { return Viewport{} }
+        Viewport{ id: NodeResult(value) }
+    }
     pub fun GetChildCount(self) -> ?I64 { self.GetChildCountEx(false) }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 {
         var v0: U8 = if pIncludeInternal { 1 } else { 0 }
@@ -782,6 +892,14 @@ def Node {
         let ok = Call(self.id, OP_NODE_GET_CHILD, args.AsPtr() as USize, (&value) as USize)
         if !ok { return Node{} }
         Node{ id: NodeResult(value) }
+    }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool {
+        if !CanMoveChild(self,pChildNode,pToIndex) { return false }
+        var v0 = NodeArgument(pChildNode.id)
+        if v0 == 0 { return false }
+        var v1 = pToIndex
+        var args: Array[USize,2] = [(&v0) as USize, (&v1) as USize]
+        Call(self.id, OP_NODE_MOVE_CHILD, args.AsPtr() as USize, 0)
     }
     pub fun GetIndex(self) -> ?I64 { self.GetIndexEx(false) }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 {
@@ -828,6 +946,17 @@ def Node {
         if !ok { return .None }
         .Some(value != 0)
     }
+    pub fun GetProcessPriority(self) -> ?I64 {
+        var value: I64 = 0
+        let ok = Call(self.id, OP_NODE_GET_PROCESS_PRIORITY, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool {
+        var v0 = pPriority
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_NODE_SET_PROCESS_PRIORITY, args.AsPtr() as USize, 0)
+    }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -845,6 +974,12 @@ def CanvasItem {
         let ok = Call(self.id, OP_CANVASITEM_IS_VISIBLE_IN_TREE, 0, (&value) as USize)
         if !ok { return .None }
         .Some(value != 0)
+    }
+    pub fun GetViewportRect(self) -> ?Rect2 {
+        var value: Rect2 = Rect2{}
+        let ok = Call(self.id, OP_CANVASITEM_GET_VIEWPORT_RECT, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
     }
     pub fun Show(self) -> Bool {
         Call(self.id, OP_CANVASITEM_SHOW, 0, 0)
@@ -924,10 +1059,13 @@ def CanvasItem {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -937,6 +1075,8 @@ def CanvasItem {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -1006,6 +1146,22 @@ def Control {
         if !ok { return .None }
         .Some(value != 0)
     }
+    pub fun SetBegin(self, pPosition: Vector2) -> Bool {
+        var v0 = pPosition
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_CONTROL_SET_BEGIN, args.AsPtr() as USize, 0)
+    }
+    pub fun SetEnd(self, pPosition: Vector2) -> Bool {
+        var v0 = pPosition
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_CONTROL_SET_END, args.AsPtr() as USize, 0)
+    }
+    pub fun GetFocusModeWithOverride(self) -> ?I64 {
+        var value: I64 = 0
+        let ok = Call(self.id, OP_CONTROL_GET_FOCUS_MODE_WITH_OVERRIDE, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
     pub fun GetCustomMinimumSize(self) -> ?Vector2 {
         var value: Vector2 = Vector2{}
         let ok = Call(self.id, OP_CONTROL_GET_CUSTOM_MINIMUM_SIZE, 0, (&value) as USize)
@@ -1061,6 +1217,28 @@ def Control {
         var args: Array[USize,1] = [(&v0) as USize]
         Call(self.id, OP_CONTROL_SET_MOUSE_FILTER, args.AsPtr() as USize, 0)
     }
+    pub fun GetMouseBehaviorRecursive(self) -> ?I64 {
+        var value: I64 = 0
+        let ok = Call(self.id, OP_CONTROL_GET_MOUSE_BEHAVIOR_RECURSIVE, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun SetMouseBehaviorRecursive(self, pMouseBehaviorRecursive: I64) -> Bool {
+        var v0 = pMouseBehaviorRecursive
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_CONTROL_SET_MOUSE_BEHAVIOR_RECURSIVE, args.AsPtr() as USize, 0)
+    }
+    pub fun GetFocusBehaviorRecursive(self) -> ?I64 {
+        var value: I64 = 0
+        let ok = Call(self.id, OP_CONTROL_GET_FOCUS_BEHAVIOR_RECURSIVE, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun SetFocusBehaviorRecursive(self, pFocusBehaviorRecursive: I64) -> Bool {
+        var v0 = pFocusBehaviorRecursive
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_CONTROL_SET_FOCUS_BEHAVIOR_RECURSIVE, args.AsPtr() as USize, 0)
+    }
     pub fun Resized(self) -> Signal { Signal{ source: self.id; kind: 5 } }
     pub fun MouseEntered(self) -> Signal { Signal{ source: self.id; kind: 6 } }
     pub fun MouseExited(self) -> Signal { Signal{ source: self.id; kind: 7 } }
@@ -1068,6 +1246,7 @@ def Control {
     pub fun FocusExited(self) -> Signal { Signal{ source: self.id; kind: 9 } }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -1086,10 +1265,13 @@ def Control {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -1099,6 +1281,8 @@ def Control {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -1166,6 +1350,9 @@ def BaseButton {
     pub fun ReleaseFocus(self) -> Bool { self.AsControl().ReleaseFocus() }
     pub fun HasFocus(self) -> ?Bool { self.AsControl().HasFocus() }
     pub fun HasFocusEx(self, pIgnoreHiddenFocus: Bool) -> ?Bool { self.AsControl().HasFocusEx(pIgnoreHiddenFocus) }
+    pub fun SetBegin(self, pPosition: Vector2) -> Bool { self.AsControl().SetBegin(pPosition) }
+    pub fun SetEnd(self, pPosition: Vector2) -> Bool { self.AsControl().SetEnd(pPosition) }
+    pub fun GetFocusModeWithOverride(self) -> ?I64 { self.AsControl().GetFocusModeWithOverride() }
     pub fun GetCustomMinimumSize(self) -> ?Vector2 { self.AsControl().GetCustomMinimumSize() }
     pub fun SetCustomMinimumSize(self, pSize: Vector2) -> Bool { self.AsControl().SetCustomMinimumSize(pSize) }
     pub fun GetRotation(self) -> ?F64 { self.AsControl().GetRotation() }
@@ -1176,6 +1363,10 @@ def BaseButton {
     pub fun SetPivotOffset(self, pPivotOffset: Vector2) -> Bool { self.AsControl().SetPivotOffset(pPivotOffset) }
     pub fun GetMouseFilter(self) -> ?I64 { self.AsControl().GetMouseFilter() }
     pub fun SetMouseFilter(self, pFilter: I64) -> Bool { self.AsControl().SetMouseFilter(pFilter) }
+    pub fun GetMouseBehaviorRecursive(self) -> ?I64 { self.AsControl().GetMouseBehaviorRecursive() }
+    pub fun SetMouseBehaviorRecursive(self, pMouseBehaviorRecursive: I64) -> Bool { self.AsControl().SetMouseBehaviorRecursive(pMouseBehaviorRecursive) }
+    pub fun GetFocusBehaviorRecursive(self) -> ?I64 { self.AsControl().GetFocusBehaviorRecursive() }
+    pub fun SetFocusBehaviorRecursive(self, pFocusBehaviorRecursive: I64) -> Bool { self.AsControl().SetFocusBehaviorRecursive(pFocusBehaviorRecursive) }
     pub fun Resized(self) -> Signal { Signal{ source: self.id; kind: 5 } }
     pub fun MouseEntered(self) -> Signal { Signal{ source: self.id; kind: 6 } }
     pub fun MouseExited(self) -> Signal { Signal{ source: self.id; kind: 7 } }
@@ -1183,6 +1374,7 @@ def BaseButton {
     pub fun FocusExited(self) -> Signal { Signal{ source: self.id; kind: 9 } }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -1201,10 +1393,13 @@ def BaseButton {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -1214,6 +1409,8 @@ def BaseButton {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -1327,6 +1524,17 @@ def Sprite2D {
         var args: Array[USize,1] = [(&v0) as USize]
         Call(self.id, OP_SPRITE2D_SET_FRAME_COORDS, args.AsPtr() as USize, 0)
     }
+    pub fun GetRegionRect(self) -> ?Rect2 {
+        var value: Rect2 = Rect2{}
+        let ok = Call(self.id, OP_SPRITE2D_GET_REGION_RECT, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun SetRegionRect(self, pRect: Rect2) -> Bool {
+        var v0 = pRect
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_SPRITE2D_SET_REGION_RECT, args.AsPtr() as USize, 0)
+    }
     pub fun FrameChanged(self) -> Signal { Signal{ source: self.id; kind: 14 } }
     pub fun AsNode2D(self) -> Node2D { Node2D{ id: self.id } }
     pub fun SetTransform(self, pXform: Transform2D) -> Bool { self.AsNode2D().SetTransform(pXform) }
@@ -1349,6 +1557,7 @@ def Sprite2D {
     pub fun SetGlobalPosition(self, pPosition: Vector2) -> Bool { self.AsNode2D().SetGlobalPosition(pPosition) }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -1367,10 +1576,13 @@ def Sprite2D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -1380,6 +1592,8 @@ def Sprite2D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -1424,6 +1638,9 @@ def TextureRect {
     pub fun ReleaseFocus(self) -> Bool { self.AsControl().ReleaseFocus() }
     pub fun HasFocus(self) -> ?Bool { self.AsControl().HasFocus() }
     pub fun HasFocusEx(self, pIgnoreHiddenFocus: Bool) -> ?Bool { self.AsControl().HasFocusEx(pIgnoreHiddenFocus) }
+    pub fun SetBegin(self, pPosition: Vector2) -> Bool { self.AsControl().SetBegin(pPosition) }
+    pub fun SetEnd(self, pPosition: Vector2) -> Bool { self.AsControl().SetEnd(pPosition) }
+    pub fun GetFocusModeWithOverride(self) -> ?I64 { self.AsControl().GetFocusModeWithOverride() }
     pub fun GetCustomMinimumSize(self) -> ?Vector2 { self.AsControl().GetCustomMinimumSize() }
     pub fun SetCustomMinimumSize(self, pSize: Vector2) -> Bool { self.AsControl().SetCustomMinimumSize(pSize) }
     pub fun GetRotation(self) -> ?F64 { self.AsControl().GetRotation() }
@@ -1434,6 +1651,10 @@ def TextureRect {
     pub fun SetPivotOffset(self, pPivotOffset: Vector2) -> Bool { self.AsControl().SetPivotOffset(pPivotOffset) }
     pub fun GetMouseFilter(self) -> ?I64 { self.AsControl().GetMouseFilter() }
     pub fun SetMouseFilter(self, pFilter: I64) -> Bool { self.AsControl().SetMouseFilter(pFilter) }
+    pub fun GetMouseBehaviorRecursive(self) -> ?I64 { self.AsControl().GetMouseBehaviorRecursive() }
+    pub fun SetMouseBehaviorRecursive(self, pMouseBehaviorRecursive: I64) -> Bool { self.AsControl().SetMouseBehaviorRecursive(pMouseBehaviorRecursive) }
+    pub fun GetFocusBehaviorRecursive(self) -> ?I64 { self.AsControl().GetFocusBehaviorRecursive() }
+    pub fun SetFocusBehaviorRecursive(self, pFocusBehaviorRecursive: I64) -> Bool { self.AsControl().SetFocusBehaviorRecursive(pFocusBehaviorRecursive) }
     pub fun Resized(self) -> Signal { Signal{ source: self.id; kind: 5 } }
     pub fun MouseEntered(self) -> Signal { Signal{ source: self.id; kind: 6 } }
     pub fun MouseExited(self) -> Signal { Signal{ source: self.id; kind: 7 } }
@@ -1441,6 +1662,7 @@ def TextureRect {
     pub fun FocusExited(self) -> Signal { Signal{ source: self.id; kind: 9 } }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -1459,10 +1681,13 @@ def TextureRect {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -1472,6 +1697,8 @@ def TextureRect {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -1510,6 +1737,9 @@ def ColorRect {
     pub fun ReleaseFocus(self) -> Bool { self.AsControl().ReleaseFocus() }
     pub fun HasFocus(self) -> ?Bool { self.AsControl().HasFocus() }
     pub fun HasFocusEx(self, pIgnoreHiddenFocus: Bool) -> ?Bool { self.AsControl().HasFocusEx(pIgnoreHiddenFocus) }
+    pub fun SetBegin(self, pPosition: Vector2) -> Bool { self.AsControl().SetBegin(pPosition) }
+    pub fun SetEnd(self, pPosition: Vector2) -> Bool { self.AsControl().SetEnd(pPosition) }
+    pub fun GetFocusModeWithOverride(self) -> ?I64 { self.AsControl().GetFocusModeWithOverride() }
     pub fun GetCustomMinimumSize(self) -> ?Vector2 { self.AsControl().GetCustomMinimumSize() }
     pub fun SetCustomMinimumSize(self, pSize: Vector2) -> Bool { self.AsControl().SetCustomMinimumSize(pSize) }
     pub fun GetRotation(self) -> ?F64 { self.AsControl().GetRotation() }
@@ -1520,6 +1750,10 @@ def ColorRect {
     pub fun SetPivotOffset(self, pPivotOffset: Vector2) -> Bool { self.AsControl().SetPivotOffset(pPivotOffset) }
     pub fun GetMouseFilter(self) -> ?I64 { self.AsControl().GetMouseFilter() }
     pub fun SetMouseFilter(self, pFilter: I64) -> Bool { self.AsControl().SetMouseFilter(pFilter) }
+    pub fun GetMouseBehaviorRecursive(self) -> ?I64 { self.AsControl().GetMouseBehaviorRecursive() }
+    pub fun SetMouseBehaviorRecursive(self, pMouseBehaviorRecursive: I64) -> Bool { self.AsControl().SetMouseBehaviorRecursive(pMouseBehaviorRecursive) }
+    pub fun GetFocusBehaviorRecursive(self) -> ?I64 { self.AsControl().GetFocusBehaviorRecursive() }
+    pub fun SetFocusBehaviorRecursive(self, pFocusBehaviorRecursive: I64) -> Bool { self.AsControl().SetFocusBehaviorRecursive(pFocusBehaviorRecursive) }
     pub fun Resized(self) -> Signal { Signal{ source: self.id; kind: 5 } }
     pub fun MouseEntered(self) -> Signal { Signal{ source: self.id; kind: 6 } }
     pub fun MouseExited(self) -> Signal { Signal{ source: self.id; kind: 7 } }
@@ -1527,6 +1761,7 @@ def ColorRect {
     pub fun FocusExited(self) -> Signal { Signal{ source: self.id; kind: 9 } }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -1545,10 +1780,13 @@ def ColorRect {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -1558,6 +1796,8 @@ def ColorRect {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -1629,10 +1869,13 @@ def Timer {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -1642,6 +1885,8 @@ def Timer {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -1718,6 +1963,9 @@ def Range {
     pub fun ReleaseFocus(self) -> Bool { self.AsControl().ReleaseFocus() }
     pub fun HasFocus(self) -> ?Bool { self.AsControl().HasFocus() }
     pub fun HasFocusEx(self, pIgnoreHiddenFocus: Bool) -> ?Bool { self.AsControl().HasFocusEx(pIgnoreHiddenFocus) }
+    pub fun SetBegin(self, pPosition: Vector2) -> Bool { self.AsControl().SetBegin(pPosition) }
+    pub fun SetEnd(self, pPosition: Vector2) -> Bool { self.AsControl().SetEnd(pPosition) }
+    pub fun GetFocusModeWithOverride(self) -> ?I64 { self.AsControl().GetFocusModeWithOverride() }
     pub fun GetCustomMinimumSize(self) -> ?Vector2 { self.AsControl().GetCustomMinimumSize() }
     pub fun SetCustomMinimumSize(self, pSize: Vector2) -> Bool { self.AsControl().SetCustomMinimumSize(pSize) }
     pub fun GetRotation(self) -> ?F64 { self.AsControl().GetRotation() }
@@ -1728,6 +1976,10 @@ def Range {
     pub fun SetPivotOffset(self, pPivotOffset: Vector2) -> Bool { self.AsControl().SetPivotOffset(pPivotOffset) }
     pub fun GetMouseFilter(self) -> ?I64 { self.AsControl().GetMouseFilter() }
     pub fun SetMouseFilter(self, pFilter: I64) -> Bool { self.AsControl().SetMouseFilter(pFilter) }
+    pub fun GetMouseBehaviorRecursive(self) -> ?I64 { self.AsControl().GetMouseBehaviorRecursive() }
+    pub fun SetMouseBehaviorRecursive(self, pMouseBehaviorRecursive: I64) -> Bool { self.AsControl().SetMouseBehaviorRecursive(pMouseBehaviorRecursive) }
+    pub fun GetFocusBehaviorRecursive(self) -> ?I64 { self.AsControl().GetFocusBehaviorRecursive() }
+    pub fun SetFocusBehaviorRecursive(self, pFocusBehaviorRecursive: I64) -> Bool { self.AsControl().SetFocusBehaviorRecursive(pFocusBehaviorRecursive) }
     pub fun Resized(self) -> Signal { Signal{ source: self.id; kind: 5 } }
     pub fun MouseEntered(self) -> Signal { Signal{ source: self.id; kind: 6 } }
     pub fun MouseExited(self) -> Signal { Signal{ source: self.id; kind: 7 } }
@@ -1735,6 +1987,7 @@ def Range {
     pub fun FocusExited(self) -> Signal { Signal{ source: self.id; kind: 9 } }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -1753,10 +2006,13 @@ def Range {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -1766,6 +2022,8 @@ def Range {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -1814,6 +2072,9 @@ def ProgressBar {
     pub fun ReleaseFocus(self) -> Bool { self.AsControl().ReleaseFocus() }
     pub fun HasFocus(self) -> ?Bool { self.AsControl().HasFocus() }
     pub fun HasFocusEx(self, pIgnoreHiddenFocus: Bool) -> ?Bool { self.AsControl().HasFocusEx(pIgnoreHiddenFocus) }
+    pub fun SetBegin(self, pPosition: Vector2) -> Bool { self.AsControl().SetBegin(pPosition) }
+    pub fun SetEnd(self, pPosition: Vector2) -> Bool { self.AsControl().SetEnd(pPosition) }
+    pub fun GetFocusModeWithOverride(self) -> ?I64 { self.AsControl().GetFocusModeWithOverride() }
     pub fun GetCustomMinimumSize(self) -> ?Vector2 { self.AsControl().GetCustomMinimumSize() }
     pub fun SetCustomMinimumSize(self, pSize: Vector2) -> Bool { self.AsControl().SetCustomMinimumSize(pSize) }
     pub fun GetRotation(self) -> ?F64 { self.AsControl().GetRotation() }
@@ -1824,6 +2085,10 @@ def ProgressBar {
     pub fun SetPivotOffset(self, pPivotOffset: Vector2) -> Bool { self.AsControl().SetPivotOffset(pPivotOffset) }
     pub fun GetMouseFilter(self) -> ?I64 { self.AsControl().GetMouseFilter() }
     pub fun SetMouseFilter(self, pFilter: I64) -> Bool { self.AsControl().SetMouseFilter(pFilter) }
+    pub fun GetMouseBehaviorRecursive(self) -> ?I64 { self.AsControl().GetMouseBehaviorRecursive() }
+    pub fun SetMouseBehaviorRecursive(self, pMouseBehaviorRecursive: I64) -> Bool { self.AsControl().SetMouseBehaviorRecursive(pMouseBehaviorRecursive) }
+    pub fun GetFocusBehaviorRecursive(self) -> ?I64 { self.AsControl().GetFocusBehaviorRecursive() }
+    pub fun SetFocusBehaviorRecursive(self, pFocusBehaviorRecursive: I64) -> Bool { self.AsControl().SetFocusBehaviorRecursive(pFocusBehaviorRecursive) }
     pub fun Resized(self) -> Signal { Signal{ source: self.id; kind: 5 } }
     pub fun MouseEntered(self) -> Signal { Signal{ source: self.id; kind: 6 } }
     pub fun MouseExited(self) -> Signal { Signal{ source: self.id; kind: 7 } }
@@ -1831,6 +2096,7 @@ def ProgressBar {
     pub fun FocusExited(self) -> Signal { Signal{ source: self.id; kind: 9 } }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -1849,10 +2115,13 @@ def ProgressBar {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -1862,6 +2131,441 @@ def ProgressBar {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
+    pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
+    pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
+    pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
+    pub fun TreeExited(self) -> Signal { Signal{ source: self.id; kind: 4 } }
+    pub fun IsQueuedForDeletion(self) -> ?Bool { Queued(self.id) }
+}
+
+def Line2D {
+    pub fun New() -> Line2D { Line2D{ id: CreateNode(TYPE_LINE2D) } }
+    pub fun IsValid(self) -> Bool { ValidNode(self.id, TYPE_LINE2D) }
+    pub fun AddChild(self, child: Node) -> Bool { self.AsNode().AddChild(child) }
+    pub fun RemoveChild(self, child: Node) -> Bool { self.AsNode().RemoveChild(child) }
+    pub fun FreeDetached(self) -> Bool { self.AsNode().FreeDetached() }
+    pub fun GetPointCount(self) -> ?I64 {
+        var value: I64 = 0
+        let ok = Call(self.id, OP_LINE2D_GET_POINT_COUNT, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun GetPointPosition(self, pIndex: I64) -> ?Vector2 {
+        var v0 = pIndex
+        var args: Array[USize,1] = [(&v0) as USize]
+        var value: Vector2 = Vector2{}
+        let ok = Call(self.id, OP_LINE2D_GET_POINT_POSITION, args.AsPtr() as USize, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun AsNode2D(self) -> Node2D { Node2D{ id: self.id } }
+    pub fun SetTransform(self, pXform: Transform2D) -> Bool { self.AsNode2D().SetTransform(pXform) }
+    pub fun SetGlobalTransform(self, pXform: Transform2D) -> Bool { self.AsNode2D().SetGlobalTransform(pXform) }
+    pub fun Translate(self, pOffset: Vector2) -> Bool { self.AsNode2D().Translate(pOffset) }
+    pub fun Rotate(self, pRadians: F64) -> Bool { self.AsNode2D().Rotate(pRadians) }
+    pub fun LookAt(self, pPoint: Vector2) -> Bool { self.AsNode2D().LookAt(pPoint) }
+    pub fun ToGlobal(self, pLocalPoint: Vector2) -> ?Vector2 { self.AsNode2D().ToGlobal(pLocalPoint) }
+    pub fun ToLocal(self, pGlobalPoint: Vector2) -> ?Vector2 { self.AsNode2D().ToLocal(pGlobalPoint) }
+    pub fun GetPosition(self) -> ?Vector2 { self.AsNode2D().GetPosition() }
+    pub fun SetPosition(self, x: I32, y: I32) -> Bool { self.id != 0 && Move(self.id, x, y) }
+    pub fun SetPositionV(self, pPosition: Vector2) -> Bool { self.AsNode2D().SetPositionV(pPosition) }
+    pub fun GetRotation(self) -> ?F64 { self.AsNode2D().GetRotation() }
+    pub fun SetRotation(self, pRadians: F64) -> Bool { self.AsNode2D().SetRotation(pRadians) }
+    pub fun GetRotationDegrees(self) -> ?F64 { self.AsNode2D().GetRotationDegrees() }
+    pub fun SetRotationDegrees(self, pDegrees: F64) -> Bool { self.AsNode2D().SetRotationDegrees(pDegrees) }
+    pub fun GetScale(self) -> ?Vector2 { self.AsNode2D().GetScale() }
+    pub fun SetScale(self, pScale: Vector2) -> Bool { self.AsNode2D().SetScale(pScale) }
+    pub fun GetGlobalPosition(self) -> ?Vector2 { self.AsNode2D().GetGlobalPosition() }
+    pub fun SetGlobalPosition(self, pPosition: Vector2) -> Bool { self.AsNode2D().SetGlobalPosition(pPosition) }
+    pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
+    pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
+    pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
+    pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
+    pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
+    pub fun GetLocalMousePosition(self) -> ?Vector2 { self.AsCanvasItem().GetLocalMousePosition() }
+    pub fun GetGlobalMousePosition(self) -> ?Vector2 { self.AsCanvasItem().GetGlobalMousePosition() }
+    pub fun GetTransform(self) -> ?Transform2D { self.AsCanvasItem().GetTransform() }
+    pub fun GetGlobalTransform(self) -> ?Transform2D { self.AsCanvasItem().GetGlobalTransform() }
+    pub fun IsVisible(self) -> ?Bool { self.AsCanvasItem().IsVisible() }
+    pub fun SetVisible(self, pVisible: Bool) -> Bool { self.AsCanvasItem().SetVisible(pVisible) }
+    pub fun GetModulate(self) -> ?Color { self.AsCanvasItem().GetModulate() }
+    pub fun SetModulate(self, pModulate: Color) -> Bool { self.AsCanvasItem().SetModulate(pModulate) }
+    pub fun GetSelfModulate(self) -> ?Color { self.AsCanvasItem().GetSelfModulate() }
+    pub fun SetSelfModulate(self, pSelfModulate: Color) -> Bool { self.AsCanvasItem().SetSelfModulate(pSelfModulate) }
+    pub fun GetZIndex(self) -> ?I64 { self.AsCanvasItem().GetZIndex() }
+    pub fun SetZIndex(self, pZIndex: I64) -> Bool { self.AsCanvasItem().SetZIndex(pZIndex) }
+    pub fun AsNode(self) -> Node { Node{ id: self.id } }
+    pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
+    pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
+    pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
+    pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
+    pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
+    pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
+    pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
+    pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
+    pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
+    pub fun SetProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetProcess(pEnable) }
+    pub fun IsProcessing(self) -> ?Bool { self.AsNode().IsProcessing() }
+    pub fun SetPhysicsProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetPhysicsProcess(pEnable) }
+    pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
+    pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
+    pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
+    pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
+    pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
+    pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
+    pub fun TreeExited(self) -> Signal { Signal{ source: self.id; kind: 4 } }
+    pub fun IsQueuedForDeletion(self) -> ?Bool { Queued(self.id) }
+}
+
+def GridContainer {
+    pub fun New() -> GridContainer { GridContainer{ id: CreateNode(TYPE_GRIDCONTAINER) } }
+    pub fun IsValid(self) -> Bool { ValidNode(self.id, TYPE_GRIDCONTAINER) }
+    pub fun AddChild(self, child: Node) -> Bool { self.AsNode().AddChild(child) }
+    pub fun RemoveChild(self, child: Node) -> Bool { self.AsNode().RemoveChild(child) }
+    pub fun FreeDetached(self) -> Bool { self.AsNode().FreeDetached() }
+    pub fun GetColumns(self) -> ?I64 {
+        var value: I64 = 0
+        let ok = Call(self.id, OP_GRIDCONTAINER_GET_COLUMNS, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun SetColumns(self, pColumns: I64) -> Bool {
+        var v0 = pColumns
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_GRIDCONTAINER_SET_COLUMNS, args.AsPtr() as USize, 0)
+    }
+    pub fun AsControl(self) -> Control { Control{ id: self.id } }
+    pub fun SetPosition(self, pPosition: Vector2) -> Bool { self.AsControl().SetPosition(pPosition) }
+    pub fun SetPositionEx(self, pPosition: Vector2, pKeepOffsets: Bool) -> Bool { self.AsControl().SetPositionEx(pPosition, pKeepOffsets) }
+    pub fun GetPosition(self) -> ?Vector2 { self.AsControl().GetPosition() }
+    pub fun SetSize(self, pSize: Vector2) -> Bool { self.AsControl().SetSize(pSize) }
+    pub fun SetSizeEx(self, pSize: Vector2, pKeepOffsets: Bool) -> Bool { self.AsControl().SetSizeEx(pSize, pKeepOffsets) }
+    pub fun GetSize(self) -> ?Vector2 { self.AsControl().GetSize() }
+    pub fun GetRect(self) -> ?Rect2 { self.AsControl().GetRect() }
+    pub fun GetGlobalRect(self) -> ?Rect2 { self.AsControl().GetGlobalRect() }
+    pub fun GrabFocus(self) -> Bool { self.AsControl().GrabFocus() }
+    pub fun GrabFocusEx(self, pHideFocus: Bool) -> Bool { self.AsControl().GrabFocusEx(pHideFocus) }
+    pub fun ReleaseFocus(self) -> Bool { self.AsControl().ReleaseFocus() }
+    pub fun HasFocus(self) -> ?Bool { self.AsControl().HasFocus() }
+    pub fun HasFocusEx(self, pIgnoreHiddenFocus: Bool) -> ?Bool { self.AsControl().HasFocusEx(pIgnoreHiddenFocus) }
+    pub fun SetBegin(self, pPosition: Vector2) -> Bool { self.AsControl().SetBegin(pPosition) }
+    pub fun SetEnd(self, pPosition: Vector2) -> Bool { self.AsControl().SetEnd(pPosition) }
+    pub fun GetFocusModeWithOverride(self) -> ?I64 { self.AsControl().GetFocusModeWithOverride() }
+    pub fun GetCustomMinimumSize(self) -> ?Vector2 { self.AsControl().GetCustomMinimumSize() }
+    pub fun SetCustomMinimumSize(self, pSize: Vector2) -> Bool { self.AsControl().SetCustomMinimumSize(pSize) }
+    pub fun GetRotation(self) -> ?F64 { self.AsControl().GetRotation() }
+    pub fun SetRotation(self, pRadians: F64) -> Bool { self.AsControl().SetRotation(pRadians) }
+    pub fun GetScale(self) -> ?Vector2 { self.AsControl().GetScale() }
+    pub fun SetScale(self, pScale: Vector2) -> Bool { self.AsControl().SetScale(pScale) }
+    pub fun GetPivotOffset(self) -> ?Vector2 { self.AsControl().GetPivotOffset() }
+    pub fun SetPivotOffset(self, pPivotOffset: Vector2) -> Bool { self.AsControl().SetPivotOffset(pPivotOffset) }
+    pub fun GetMouseFilter(self) -> ?I64 { self.AsControl().GetMouseFilter() }
+    pub fun SetMouseFilter(self, pFilter: I64) -> Bool { self.AsControl().SetMouseFilter(pFilter) }
+    pub fun GetMouseBehaviorRecursive(self) -> ?I64 { self.AsControl().GetMouseBehaviorRecursive() }
+    pub fun SetMouseBehaviorRecursive(self, pMouseBehaviorRecursive: I64) -> Bool { self.AsControl().SetMouseBehaviorRecursive(pMouseBehaviorRecursive) }
+    pub fun GetFocusBehaviorRecursive(self) -> ?I64 { self.AsControl().GetFocusBehaviorRecursive() }
+    pub fun SetFocusBehaviorRecursive(self, pFocusBehaviorRecursive: I64) -> Bool { self.AsControl().SetFocusBehaviorRecursive(pFocusBehaviorRecursive) }
+    pub fun Resized(self) -> Signal { Signal{ source: self.id; kind: 5 } }
+    pub fun MouseEntered(self) -> Signal { Signal{ source: self.id; kind: 6 } }
+    pub fun MouseExited(self) -> Signal { Signal{ source: self.id; kind: 7 } }
+    pub fun FocusEntered(self) -> Signal { Signal{ source: self.id; kind: 8 } }
+    pub fun FocusExited(self) -> Signal { Signal{ source: self.id; kind: 9 } }
+    pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
+    pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
+    pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
+    pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
+    pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
+    pub fun GetLocalMousePosition(self) -> ?Vector2 { self.AsCanvasItem().GetLocalMousePosition() }
+    pub fun GetGlobalMousePosition(self) -> ?Vector2 { self.AsCanvasItem().GetGlobalMousePosition() }
+    pub fun GetTransform(self) -> ?Transform2D { self.AsCanvasItem().GetTransform() }
+    pub fun GetGlobalTransform(self) -> ?Transform2D { self.AsCanvasItem().GetGlobalTransform() }
+    pub fun IsVisible(self) -> ?Bool { self.AsCanvasItem().IsVisible() }
+    pub fun SetVisible(self, pVisible: Bool) -> Bool { self.AsCanvasItem().SetVisible(pVisible) }
+    pub fun GetModulate(self) -> ?Color { self.AsCanvasItem().GetModulate() }
+    pub fun SetModulate(self, pModulate: Color) -> Bool { self.AsCanvasItem().SetModulate(pModulate) }
+    pub fun GetSelfModulate(self) -> ?Color { self.AsCanvasItem().GetSelfModulate() }
+    pub fun SetSelfModulate(self, pSelfModulate: Color) -> Bool { self.AsCanvasItem().SetSelfModulate(pSelfModulate) }
+    pub fun GetZIndex(self) -> ?I64 { self.AsCanvasItem().GetZIndex() }
+    pub fun SetZIndex(self, pZIndex: I64) -> Bool { self.AsCanvasItem().SetZIndex(pZIndex) }
+    pub fun AsNode(self) -> Node { Node{ id: self.id } }
+    pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
+    pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
+    pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
+    pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
+    pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
+    pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
+    pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
+    pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
+    pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
+    pub fun SetProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetProcess(pEnable) }
+    pub fun IsProcessing(self) -> ?Bool { self.AsNode().IsProcessing() }
+    pub fun SetPhysicsProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetPhysicsProcess(pEnable) }
+    pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
+    pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
+    pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
+    pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
+    pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
+    pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
+    pub fun TreeExited(self) -> Signal { Signal{ source: self.id; kind: 4 } }
+    pub fun IsQueuedForDeletion(self) -> ?Bool { Queued(self.id) }
+}
+
+def BoxContainer {
+    pub fun New() -> BoxContainer { BoxContainer{ id: CreateNode(TYPE_BOXCONTAINER) } }
+    pub fun IsValid(self) -> Bool { ValidNode(self.id, TYPE_BOXCONTAINER) }
+    pub fun AddChild(self, child: Node) -> Bool { self.AsNode().AddChild(child) }
+    pub fun RemoveChild(self, child: Node) -> Bool { self.AsNode().RemoveChild(child) }
+    pub fun FreeDetached(self) -> Bool { self.AsNode().FreeDetached() }
+    pub fun IsVertical(self) -> ?Bool {
+        var value: U8 = 0
+        let ok = Call(self.id, OP_BOXCONTAINER_IS_VERTICAL, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value != 0)
+    }
+    pub fun SetVertical(self, pVertical: Bool) -> Bool {
+        var v0: U8 = if pVertical { 1 } else { 0 }
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_BOXCONTAINER_SET_VERTICAL, args.AsPtr() as USize, 0)
+    }
+    pub fun AsControl(self) -> Control { Control{ id: self.id } }
+    pub fun SetPosition(self, pPosition: Vector2) -> Bool { self.AsControl().SetPosition(pPosition) }
+    pub fun SetPositionEx(self, pPosition: Vector2, pKeepOffsets: Bool) -> Bool { self.AsControl().SetPositionEx(pPosition, pKeepOffsets) }
+    pub fun GetPosition(self) -> ?Vector2 { self.AsControl().GetPosition() }
+    pub fun SetSize(self, pSize: Vector2) -> Bool { self.AsControl().SetSize(pSize) }
+    pub fun SetSizeEx(self, pSize: Vector2, pKeepOffsets: Bool) -> Bool { self.AsControl().SetSizeEx(pSize, pKeepOffsets) }
+    pub fun GetSize(self) -> ?Vector2 { self.AsControl().GetSize() }
+    pub fun GetRect(self) -> ?Rect2 { self.AsControl().GetRect() }
+    pub fun GetGlobalRect(self) -> ?Rect2 { self.AsControl().GetGlobalRect() }
+    pub fun GrabFocus(self) -> Bool { self.AsControl().GrabFocus() }
+    pub fun GrabFocusEx(self, pHideFocus: Bool) -> Bool { self.AsControl().GrabFocusEx(pHideFocus) }
+    pub fun ReleaseFocus(self) -> Bool { self.AsControl().ReleaseFocus() }
+    pub fun HasFocus(self) -> ?Bool { self.AsControl().HasFocus() }
+    pub fun HasFocusEx(self, pIgnoreHiddenFocus: Bool) -> ?Bool { self.AsControl().HasFocusEx(pIgnoreHiddenFocus) }
+    pub fun SetBegin(self, pPosition: Vector2) -> Bool { self.AsControl().SetBegin(pPosition) }
+    pub fun SetEnd(self, pPosition: Vector2) -> Bool { self.AsControl().SetEnd(pPosition) }
+    pub fun GetFocusModeWithOverride(self) -> ?I64 { self.AsControl().GetFocusModeWithOverride() }
+    pub fun GetCustomMinimumSize(self) -> ?Vector2 { self.AsControl().GetCustomMinimumSize() }
+    pub fun SetCustomMinimumSize(self, pSize: Vector2) -> Bool { self.AsControl().SetCustomMinimumSize(pSize) }
+    pub fun GetRotation(self) -> ?F64 { self.AsControl().GetRotation() }
+    pub fun SetRotation(self, pRadians: F64) -> Bool { self.AsControl().SetRotation(pRadians) }
+    pub fun GetScale(self) -> ?Vector2 { self.AsControl().GetScale() }
+    pub fun SetScale(self, pScale: Vector2) -> Bool { self.AsControl().SetScale(pScale) }
+    pub fun GetPivotOffset(self) -> ?Vector2 { self.AsControl().GetPivotOffset() }
+    pub fun SetPivotOffset(self, pPivotOffset: Vector2) -> Bool { self.AsControl().SetPivotOffset(pPivotOffset) }
+    pub fun GetMouseFilter(self) -> ?I64 { self.AsControl().GetMouseFilter() }
+    pub fun SetMouseFilter(self, pFilter: I64) -> Bool { self.AsControl().SetMouseFilter(pFilter) }
+    pub fun GetMouseBehaviorRecursive(self) -> ?I64 { self.AsControl().GetMouseBehaviorRecursive() }
+    pub fun SetMouseBehaviorRecursive(self, pMouseBehaviorRecursive: I64) -> Bool { self.AsControl().SetMouseBehaviorRecursive(pMouseBehaviorRecursive) }
+    pub fun GetFocusBehaviorRecursive(self) -> ?I64 { self.AsControl().GetFocusBehaviorRecursive() }
+    pub fun SetFocusBehaviorRecursive(self, pFocusBehaviorRecursive: I64) -> Bool { self.AsControl().SetFocusBehaviorRecursive(pFocusBehaviorRecursive) }
+    pub fun Resized(self) -> Signal { Signal{ source: self.id; kind: 5 } }
+    pub fun MouseEntered(self) -> Signal { Signal{ source: self.id; kind: 6 } }
+    pub fun MouseExited(self) -> Signal { Signal{ source: self.id; kind: 7 } }
+    pub fun FocusEntered(self) -> Signal { Signal{ source: self.id; kind: 8 } }
+    pub fun FocusExited(self) -> Signal { Signal{ source: self.id; kind: 9 } }
+    pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
+    pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
+    pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
+    pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
+    pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
+    pub fun GetLocalMousePosition(self) -> ?Vector2 { self.AsCanvasItem().GetLocalMousePosition() }
+    pub fun GetGlobalMousePosition(self) -> ?Vector2 { self.AsCanvasItem().GetGlobalMousePosition() }
+    pub fun GetTransform(self) -> ?Transform2D { self.AsCanvasItem().GetTransform() }
+    pub fun GetGlobalTransform(self) -> ?Transform2D { self.AsCanvasItem().GetGlobalTransform() }
+    pub fun IsVisible(self) -> ?Bool { self.AsCanvasItem().IsVisible() }
+    pub fun SetVisible(self, pVisible: Bool) -> Bool { self.AsCanvasItem().SetVisible(pVisible) }
+    pub fun GetModulate(self) -> ?Color { self.AsCanvasItem().GetModulate() }
+    pub fun SetModulate(self, pModulate: Color) -> Bool { self.AsCanvasItem().SetModulate(pModulate) }
+    pub fun GetSelfModulate(self) -> ?Color { self.AsCanvasItem().GetSelfModulate() }
+    pub fun SetSelfModulate(self, pSelfModulate: Color) -> Bool { self.AsCanvasItem().SetSelfModulate(pSelfModulate) }
+    pub fun GetZIndex(self) -> ?I64 { self.AsCanvasItem().GetZIndex() }
+    pub fun SetZIndex(self, pZIndex: I64) -> Bool { self.AsCanvasItem().SetZIndex(pZIndex) }
+    pub fun AsNode(self) -> Node { Node{ id: self.id } }
+    pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
+    pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
+    pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
+    pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
+    pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
+    pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
+    pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
+    pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
+    pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
+    pub fun SetProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetProcess(pEnable) }
+    pub fun IsProcessing(self) -> ?Bool { self.AsNode().IsProcessing() }
+    pub fun SetPhysicsProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetPhysicsProcess(pEnable) }
+    pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
+    pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
+    pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
+    pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
+    pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
+    pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
+    pub fun TreeExited(self) -> Signal { Signal{ source: self.id; kind: 4 } }
+    pub fun IsQueuedForDeletion(self) -> ?Bool { Queued(self.id) }
+}
+
+def CanvasLayer {
+    pub fun New() -> CanvasLayer { CanvasLayer{ id: CreateNode(TYPE_CANVASLAYER) } }
+    pub fun IsValid(self) -> Bool { ValidNode(self.id, TYPE_CANVASLAYER) }
+    pub fun AddChild(self, child: Node) -> Bool { self.AsNode().AddChild(child) }
+    pub fun RemoveChild(self, child: Node) -> Bool { self.AsNode().RemoveChild(child) }
+    pub fun FreeDetached(self) -> Bool { self.AsNode().FreeDetached() }
+    pub fun GetLayer(self) -> ?I64 {
+        var value: I64 = 0
+        let ok = Call(self.id, OP_CANVASLAYER_GET_LAYER, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun SetLayer(self, pLayer: I64) -> Bool {
+        var v0 = pLayer
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_CANVASLAYER_SET_LAYER, args.AsPtr() as USize, 0)
+    }
+    pub fun GetScale(self) -> ?Vector2 {
+        var value: Vector2 = Vector2{}
+        let ok = Call(self.id, OP_CANVASLAYER_GET_SCALE, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun SetScale(self, pScale: Vector2) -> Bool {
+        var v0 = pScale
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_CANVASLAYER_SET_SCALE, args.AsPtr() as USize, 0)
+    }
+    pub fun AsNode(self) -> Node { Node{ id: self.id } }
+    pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
+    pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
+    pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
+    pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
+    pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
+    pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
+    pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
+    pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
+    pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
+    pub fun SetProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetProcess(pEnable) }
+    pub fun IsProcessing(self) -> ?Bool { self.AsNode().IsProcessing() }
+    pub fun SetPhysicsProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetPhysicsProcess(pEnable) }
+    pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
+    pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
+    pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
+    pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
+    pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
+    pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
+    pub fun TreeExited(self) -> Signal { Signal{ source: self.id; kind: 4 } }
+    pub fun IsQueuedForDeletion(self) -> ?Bool { Queued(self.id) }
+}
+
+def Viewport {
+    pub fun IsValid(self) -> Bool { ValidNode(self.id, TYPE_VIEWPORT) }
+    pub fun AddChild(self, child: Node) -> Bool { self.AsNode().AddChild(child) }
+    pub fun RemoveChild(self, child: Node) -> Bool { self.AsNode().RemoveChild(child) }
+    pub fun FreeDetached(self) -> Bool { self.AsNode().FreeDetached() }
+    pub fun GuiGetFocusOwner(self) -> Control {
+        var value: USize = 0
+        let ok = Call(self.id, OP_VIEWPORT_GUI_GET_FOCUS_OWNER, 0, (&value) as USize)
+        if !ok { return Control{} }
+        Control{ id: NodeResult(value) }
+    }
+    pub fun GetGlobalCanvasTransform(self) -> ?Transform2D {
+        var value: Transform2D = Transform2D{}
+        let ok = Call(self.id, OP_VIEWPORT_GET_GLOBAL_CANVAS_TRANSFORM, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun SetGlobalCanvasTransform(self, pXform: Transform2D) -> Bool {
+        var v0 = pXform
+        var args: Array[USize,1] = [(&v0) as USize]
+        Call(self.id, OP_VIEWPORT_SET_GLOBAL_CANVAS_TRANSFORM, args.AsPtr() as USize, 0)
+    }
+    pub fun AsNode(self) -> Node { Node{ id: self.id } }
+    pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
+    pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
+    pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
+    pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
+    pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
+    pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
+    pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
+    pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
+    pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
+    pub fun SetProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetProcess(pEnable) }
+    pub fun IsProcessing(self) -> ?Bool { self.AsNode().IsProcessing() }
+    pub fun SetPhysicsProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetPhysicsProcess(pEnable) }
+    pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
+    pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
+    pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
+    pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
+    pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
+    pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
+    pub fun TreeExited(self) -> Signal { Signal{ source: self.id; kind: 4 } }
+    pub fun IsQueuedForDeletion(self) -> ?Bool { Queued(self.id) }
+}
+
+def Window {
+    pub fun New() -> Window { Window{ id: CreateNode(TYPE_WINDOW) } }
+    pub fun IsValid(self) -> Bool { ValidNode(self.id, TYPE_WINDOW) }
+    pub fun AddChild(self, child: Node) -> Bool { self.AsNode().AddChild(child) }
+    pub fun RemoveChild(self, child: Node) -> Bool { self.AsNode().RemoveChild(child) }
+    pub fun FreeDetached(self) -> Bool { self.AsNode().FreeDetached() }
+    pub fun GetSize(self) -> ?Vector2i {
+        var value: Vector2i = Vector2i{}
+        let ok = Call(self.id, OP_WINDOW_GET_SIZE, 0, (&value) as USize)
+        if !ok { return .None }
+        .Some(value)
+    }
+    pub fun AsViewport(self) -> Viewport { Viewport{ id: self.id } }
+    pub fun GuiGetFocusOwner(self) -> Control { self.AsViewport().GuiGetFocusOwner() }
+    pub fun GetGlobalCanvasTransform(self) -> ?Transform2D { self.AsViewport().GetGlobalCanvasTransform() }
+    pub fun SetGlobalCanvasTransform(self, pXform: Transform2D) -> Bool { self.AsViewport().SetGlobalCanvasTransform(pXform) }
+    pub fun AsNode(self) -> Node { Node{ id: self.id } }
+    pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
+    pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
+    pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
+    pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
+    pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
+    pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
+    pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
+    pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
+    pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
+    pub fun SetProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetProcess(pEnable) }
+    pub fun IsProcessing(self) -> ?Bool { self.AsNode().IsProcessing() }
+    pub fun SetPhysicsProcess(self, pEnable: Bool) -> Bool { self.AsNode().SetPhysicsProcess(pEnable) }
+    pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
+    pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
+    pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -1938,6 +2642,7 @@ def Camera2D {
     pub fun SetGlobalPosition(self, pPosition: Vector2) -> Bool { self.AsNode2D().SetGlobalPosition(pPosition) }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -1956,10 +2661,13 @@ def Camera2D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -1969,6 +2677,8 @@ def Camera2D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -2051,10 +2761,13 @@ def AudioStreamPlayer {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -2064,6 +2777,8 @@ def AudioStreamPlayer {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -2147,6 +2862,7 @@ def CollisionObject2D {
     pub fun SetGlobalPosition(self, pPosition: Vector2) -> Bool { self.AsNode2D().SetGlobalPosition(pPosition) }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -2165,10 +2881,13 @@ def CollisionObject2D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -2178,6 +2897,8 @@ def CollisionObject2D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -2258,6 +2979,7 @@ def Area2D {
     pub fun SetGlobalPosition(self, pPosition: Vector2) -> Bool { self.AsNode2D().SetGlobalPosition(pPosition) }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -2276,10 +2998,13 @@ def Area2D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -2289,6 +3014,8 @@ def Area2D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -2390,6 +3117,7 @@ def CharacterBody2D {
     pub fun SetGlobalPosition(self, pPosition: Vector2) -> Bool { self.AsNode2D().SetGlobalPosition(pPosition) }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -2408,10 +3136,13 @@ def CharacterBody2D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -2421,6 +3152,8 @@ def CharacterBody2D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -2503,6 +3236,7 @@ def RigidBody2D {
     pub fun SetGlobalPosition(self, pPosition: Vector2) -> Bool { self.AsNode2D().SetGlobalPosition(pPosition) }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -2521,10 +3255,13 @@ def RigidBody2D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -2534,6 +3271,8 @@ def RigidBody2D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -2579,6 +3318,7 @@ def CollisionShape2D {
     pub fun SetGlobalPosition(self, pPosition: Vector2) -> Bool { self.AsNode2D().SetGlobalPosition(pPosition) }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -2597,10 +3337,13 @@ def CollisionShape2D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -2610,6 +3353,8 @@ def CollisionShape2D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -2645,10 +3390,13 @@ def AnimationMixer {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -2658,6 +3406,8 @@ def AnimationMixer {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -2735,10 +3485,13 @@ def AnimationPlayer {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -2748,6 +3501,8 @@ def AnimationPlayer {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -2839,6 +3594,7 @@ def AnimatedSprite2D {
     pub fun SetGlobalPosition(self, pPosition: Vector2) -> Bool { self.AsNode2D().SetGlobalPosition(pPosition) }
     pub fun AsCanvasItem(self) -> CanvasItem { CanvasItem{ id: self.id } }
     pub fun IsVisibleInTree(self) -> ?Bool { self.AsCanvasItem().IsVisibleInTree() }
+    pub fun GetViewportRect(self) -> ?Rect2 { self.AsCanvasItem().GetViewportRect() }
     pub fun Show(self) -> Bool { self.AsCanvasItem().Show() }
     pub fun Hide(self) -> Bool { self.AsCanvasItem().Hide() }
     pub fun QueueRedraw(self) -> Bool { self.AsCanvasItem().QueueRedraw() }
@@ -2857,10 +3613,13 @@ def AnimatedSprite2D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -2870,6 +3629,8 @@ def AnimatedSprite2D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -3032,10 +3793,13 @@ def Node3D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -3045,6 +3809,8 @@ def Node3D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -3155,10 +3921,13 @@ def Camera3D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -3168,6 +3937,8 @@ def Camera3D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -3218,10 +3989,13 @@ def Sprite3D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -3231,6 +4005,8 @@ def Sprite3D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -3281,10 +4057,13 @@ def MeshInstance3D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -3294,6 +4073,8 @@ def MeshInstance3D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -3359,10 +4140,13 @@ def CollisionObject3D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -3372,6 +4156,8 @@ def CollisionObject3D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -3447,10 +4233,13 @@ def Area3D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -3460,6 +4249,8 @@ def Area3D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -3561,10 +4352,13 @@ def CharacterBody3D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -3574,6 +4368,8 @@ def CharacterBody3D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -3661,10 +4457,13 @@ def RigidBody3D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -3674,6 +4473,8 @@ def RigidBody3D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }
@@ -3729,10 +4530,13 @@ def CollisionShape3D {
     pub fun AsNode(self) -> Node { Node{ id: self.id } }
     pub fun IsInsideTree(self) -> ?Bool { self.AsNode().IsInsideTree() }
     pub fun GetParent(self) -> Node { self.AsNode().GetParent() }
+    pub fun GetWindow(self) -> Window { self.AsNode().GetWindow() }
+    pub fun GetViewport(self) -> Viewport { self.AsNode().GetViewport() }
     pub fun GetChildCount(self) -> ?I64 { self.AsNode().GetChildCount() }
     pub fun GetChildCountEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetChildCountEx(pIncludeInternal) }
     pub fun GetChild(self, pIdx: I64) -> Node { self.AsNode().GetChild(pIdx) }
     pub fun GetChildEx(self, pIdx: I64, pIncludeInternal: Bool) -> Node { self.AsNode().GetChildEx(pIdx, pIncludeInternal) }
+    pub fun MoveChild(self, pChildNode: Node, pToIndex: I64) -> Bool { self.AsNode().MoveChild(pChildNode, pToIndex) }
     pub fun GetIndex(self) -> ?I64 { self.AsNode().GetIndex() }
     pub fun GetIndexEx(self, pIncludeInternal: Bool) -> ?I64 { self.AsNode().GetIndexEx(pIncludeInternal) }
     pub fun QueueFree(self) -> Bool { self.AsNode().QueueFree() }
@@ -3742,6 +4546,8 @@ def CollisionShape3D {
     pub fun IsPhysicsProcessing(self) -> ?Bool { self.AsNode().IsPhysicsProcessing() }
     pub fun SetProcessInput(self, pEnable: Bool) -> Bool { self.AsNode().SetProcessInput(pEnable) }
     pub fun IsProcessingInput(self) -> ?Bool { self.AsNode().IsProcessingInput() }
+    pub fun GetProcessPriority(self) -> ?I64 { self.AsNode().GetProcessPriority() }
+    pub fun SetProcessPriority(self, pPriority: I64) -> Bool { self.AsNode().SetProcessPriority(pPriority) }
     pub fun Ready(self) -> Signal { Signal{ source: self.id; kind: 1 } }
     pub fun TreeEntered(self) -> Signal { Signal{ source: self.id; kind: 2 } }
     pub fun TreeExiting(self) -> Signal { Signal{ source: self.id; kind: 3 } }

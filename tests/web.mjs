@@ -43,7 +43,8 @@ const memory=new ArrayBuffer(512)
 const view=new DataView(memory)
 const host=globalThis.createGodotBindingHost(()=>memory,b=>decoder.decode(b))
 const table=[null,['Node2D','get_position',[],'Vector2'],['Label','get_text',[],'String'],
-    ['Input','get_axis',['StringName','StringName'],'float'],['Range','set_value',['float'],'void']]
+    ['Input','get_axis',['StringName','StringName'],'float'],['Range','set_value',['float'],'void'],
+    ['Node','move_child',['Node','int'],'void']]
 let replies=0
 host.install((token,message)=>{
     const [op,id,args,batch]=JSON.parse(message)
@@ -57,6 +58,7 @@ host.install((token,message)=>{
             break
         case 2: value='星⭐'; break
         case 3: assert.deepEqual(args,['ui_left','ui_right']); value=-0.5; break
+        case 5: assert.deepEqual(args,[6,-1]); value=1; break
         default: assert.fail('Unexpected route '+op)
     }
     replies++
@@ -95,10 +97,15 @@ const result=JSON.parse(host.run(()=>{
     view.setUint32(32,48,true)
     view.setFloat64(48,NaN,true)
     assert.equal(env.gd_call(2,4,32,0,8),0)
+    view.setUint32(32,48,true)
+    view.setUint32(36,56,true)
+    view.setUint32(48,6,true)
+    view.setBigInt64(56,-1n,true)
+    assert.equal(env.gd_call(2,5,32,0,4),1)
     return 42
 }))
 assert.deepEqual(result,{value:42,batch:[]})
-assert.equal(replies,5)
+assert.equal(replies,6)
 assert.deepEqual(JSON.parse(host.run(()=>{
     assert.equal(env.gd_call(99,1,0,16,8),0)
     assert.equal(env.gd_move(2,5,6),0)

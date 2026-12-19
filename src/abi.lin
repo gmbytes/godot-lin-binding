@@ -93,6 +93,13 @@ pub struct CallableInfo {
 }
 
 @ReprC
+pub struct InstanceCallbacks {
+    pub create_callback: USize = 0
+    pub free_callback: USize = 0
+    pub reference_callback: USize = 0
+}
+
+@ReprC
 pub struct CallError {
     pub error: I32 = 0
     pub argument: I32 = 0
@@ -106,6 +113,7 @@ pub fun CheckLayout() -> Bool {
     if SizeOf[MethodInfo]() != 88 { return false }
     if SizeOf[PropertyInfo]() != 48 { return false }
     if SizeOf[CallableInfo]() != 88 { return false }
+    if SizeOf[InstanceCallbacks]() != 24 { return false }
     if SizeOf[CallError]() != 12 { return false }
     if OffsetOf[InitInfo]("minimum_initialization_level") != 0 { return false }
     if OffsetOf[InitInfo]("userdata") != 8 { return false }
@@ -173,6 +181,9 @@ pub fun CheckLayout() -> Bool {
     if OffsetOf[CallableInfo]("less_than_func") != 64 { return false }
     if OffsetOf[CallableInfo]("to_string_func") != 72 { return false }
     if OffsetOf[CallableInfo]("get_argument_count_func") != 80 { return false }
+    if OffsetOf[InstanceCallbacks]("create_callback") != 0 { return false }
+    if OffsetOf[InstanceCallbacks]("free_callback") != 8 { return false }
+    if OffsetOf[InstanceCallbacks]("reference_callback") != 16 { return false }
     if OffsetOf[CallError]("error") != 0 { return false }
     if OffsetOf[CallError]("argument") != 4 { return false }
     if OffsetOf[CallError]("expected") != 8 { return false }

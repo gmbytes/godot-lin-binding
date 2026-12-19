@@ -1,0 +1,68 @@
+//! Main-thread native Node receivers. A table entry is borrowed from Godot
+//! only while the engine has our free callback installed on that instance.
+@file:When(BuildTarget.ARCH != .Wasm32)
+@file:NoGC
+@file:Unsafe
+import std.ffi
+
+struct LiveNode {
+    id: I64 = 0
+    instance: USize = 0
+}
+
+unsafe var liveNodes: Array[LiveNode,4096] = Array.Zero()
+
+// The opaque binding is the complete ObjectID, including its generation.
+// It contains neither a managed reference nor a pointer into the Lin stack.
+fun BindInstance(token: USize, instance: USize) -> USize {
+    InstanceId(instance) as USize
+}
+
+fun UnbindInstance(token: USize, instance: USize, binding: USize) {
+    // Called from Object destruction under Godot's lock. Never re-enter the
+    // engine, dereference the dying object, or erase another generation.
+    let id = binding as I64
+    let slot = id & (liveNodes.Len()-1)
+    if token == library && liveNodes[slot].id == id && liveNodes[slot].instance == instance {
+        liveNodes[slot] = LiveNode{}
+    }
+}
+
+fun ClearInstances() {
+    let detach = F_object_free_instance_binding()
+    for i in 0..liveNodes.Len() {
+        let item = liveNodes[i]
+        if item.id == 0 { continue }
+        if Resolve(item.id) == item.instance { detach(item.instance,library) }
+        liveNodes[i] = LiveNode{}
+    }
+}
+
+@Cold
+fun AttachNode(id: I64, tag: USize, slot: I64) -> USize {
+    let obj = AsClass(Resolve(id),tag)
+    if obj == 0 || liveNodes[slot].id != 0 { return obj }
+    // No eviction and no ownership of RefCounted objects. A colliding node
+    // continues to use ObjectDB until this slot is free.
+    if AsClass(obj,tags[TYPE_NODE]) == 0 { return 0 }
+    var callbacks = InstanceCallbacks{
+        create_callback: ffi.CFunc.Of(BindInstance).Addr() as USize
+        free_callback: ffi.CFunc.Of(UnbindInstance).Addr() as USize
+    }
+    let bind = F_object_get_instance_binding()
+    if bind(obj,library,&callbacks) == id as USize {
+        liveNodes[slot] = LiveNode{id:id;instance:obj}
+    }
+    obj
+}
+
+@Inline
+fun NodeReceiver(id: I64, tag: USize) -> USize {
+    if id == 0 { return 0 }
+    let slot = id & (liveNodes.Len()-1)
+    if liveNodes[slot].id != id { return AttachNode(id,tag,slot) }
+    let obj = liveNodes[slot].instance
+    // ObjectDB detaches an instance before firing binding callbacks.
+    if InstanceId(obj) != id { return 0 }
+    AsClass(obj,tag)
+}

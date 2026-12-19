@@ -100,7 +100,8 @@ fun WebSchema(model: List[Target]) -> String {
             } else {
                 let args: List[String] = []
                 for a in m.args { args.Push(Wire(a.ty)) }
-                out.Append("    [\"" + t.name + "\",\"" + m.name + "\"," + Quoted(args) + ",\"" + Wire(m.result) + "\"],\n")
+                let result = if m.nodeResult { "Node" } else { Wire(m.result) }
+                out.Append("    [\"" + t.name + "\",\"" + m.name + "\"," + Quoted(args) + ",\"" + result + "\"],\n")
             }
         }
     }

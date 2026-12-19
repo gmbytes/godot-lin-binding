@@ -1,6 +1,6 @@
 @file:When(BuildTarget.ARCH != .Wasm32)
 @file:NoGC
-// 主线程缓存引擎提供的函数和方法地址。场景对象只保留实例 ID。
+// 主线程解析引擎函数和方法地址。公开的节点句柄只保留实例 ID。
 @file:Unsafe
 import std.ffi
 
@@ -13,13 +13,52 @@ unsafe var registered: Bool = false
 unsafe var bytesSize: USize = 0
 unsafe var wordsResize: USize = 0
 
+// Godot 4.8 ABI addresses, never data belonging to an individual Variant.
+// 1..20 are scalars and math (except String). 24 is Object. 25..38 own
+// Callable, Signal or container storage, including the packed array types.
+struct VariantOps {
+    pack: USize = 0
+    unpack: USize = 0
+    init: USize = 0
+    drop: USize = 0
+}
+unsafe var variantOps: Array[VariantOps,39] = Array.Zero()
+
+fun LoadVariantOps() -> Bool {
+    let pack = F_get_variant_from_type_constructor()
+    let unpack = F_get_variant_to_type_constructor()
+    let init = F_variant_get_ptr_constructor()
+    let drop = F_variant_get_ptr_destructor()
+    for index in 1..variantOps.Len() {
+        if index == 4 || (index >= 21 && index <= 23) { continue }
+        let kind = index as I32
+        var ops = VariantOps{pack:pack(kind)}
+        if ops.pack == 0 { return false }
+        if index <= 20 {
+            ops.unpack = unpack(kind)
+            if ops.unpack == 0 { return false }
+        } else if index >= 25 {
+            ops.init = init(kind,0)
+            ops.drop = drop(kind)
+            if ops.init == 0 || ops.drop == 0 { return false }
+        }
+        variantOps[index] = ops
+    }
+    true
+}
+
+fun ClearVariantOps() {
+    for i in 1..variantOps.Len() { variantOps[i] = VariantOps{} }
+}
+
 pub unsafe fun Start(proc: USize, lib: USize) -> Bool {
     if proc == 0 || lib == 0 || library != 0 || !CheckLayout() || !CheckValueLayout() { return false }
     if !LoadInterface(proc) { return false }
     let readVersion = F_get_godot_version2()
     var v = EngineVersion{}
     readVersion(&v)
-    if v.major != 4 || v.minor != 8 {
+    if v.major != 4 || v.minor != 8 || !LoadVariantOps() {
+        ClearVariantOps()
         ClearInterface()
         return false
     }
@@ -32,9 +71,15 @@ fun NewName(dest: *USize, name: *ffi.CChar) {
     _ = ctor(dest, name)
 }
 
+fun DefaultValue(kind: I32, value: *USize) {
+    let raw = if kind >= 25 { variantOps[kind].init } else { F_variant_get_ptr_constructor()(kind,0) }
+    let init = raw as ffi.CFunc[(*USize,USize) -> Unit]
+    _ = init(value,0)
+}
+
 fun Destroy(kind: I32, value: *USize) {
-    let getDtor = F_variant_get_ptr_destructor()
-    let dtor = getDtor(kind) as ffi.CFunc[(*USize) -> Unit]
+    let raw = if kind >= 25 { variantOps[kind].drop } else { F_variant_get_ptr_destructor()(kind) }
+    let dtor = raw as ffi.CFunc[(*USize) -> Unit]
     _ = dtor(value)
 }
 
@@ -47,6 +92,7 @@ fun Method(owner: *USize, name: *ffi.CChar, hash: I64) -> USize {
     result
 }
 
+@Inline
 fun Invoke(method: USize, instance: USize, args: USize, result: USize) {
     let call = F_object_method_bind_ptrcall()
     _ = call(method, instance, args, result)
@@ -136,6 +182,7 @@ pub fun Stop() {
         ClearConnections(0)
         RemoveLifecycle()
         ClearResources()
+        ClearInstances()
         ClearTables()
         let drop = F_classdb_unregister_extension_class()
         drop(library, &className)
@@ -146,6 +193,9 @@ pub fun Stop() {
     dropState = 0
     registered = false
     library = 0
+    bytesSize = 0
+    wordsResize = 0
+    ClearVariantOps()
     ClearInterface()
 }
 
@@ -155,27 +205,23 @@ pub unsafe fun Kind(v: USize) -> I32 {
 }
 
 pub unsafe fun IntValue(v: USize) -> I64 {
-    let make = F_get_variant_to_type_constructor()
-    let read = make(2) as ffi.CFunc[(*I64, USize) -> Unit]
+    let read = variantOps[2].unpack as ffi.CFunc[(*I64, USize) -> Unit]
     var result: I64 = 0
     read(&result, v)
     result
 }
 
 pub unsafe fun ReturnInt(dest: USize, value: I64) {
-    let make = F_get_variant_from_type_constructor()
-    let write = make(2) as ffi.CFunc[(USize, *I64) -> Unit]
+    let write = variantOps[2].pack as ffi.CFunc[(USize, *I64) -> Unit]
     var n = value
     _ = write(dest, &n)
 }
 
 // 参数只在本次调用中借用。结果数据由 Godot 持有。
 pub unsafe fun ReturnWords(dest: USize, words: *I32, size: I64) {
-    let getCtor = F_variant_get_ptr_constructor()
-    let init = getCtor(30,0) as ffi.CFunc[(*USize, USize) -> Unit]
     var array: Array[USize,2] = Array.Zero()
     let p = array.AsPtr()
-    init(p,0)
+    DefaultValue(30,p)
     var count = if size >= 0 && size <= 2147483647 { size } else { 0 }
     if count > 0 {
         let resize = wordsResize as ffi.CFunc[(*USize,*USize,*I64,I32) -> Unit]
@@ -188,8 +234,7 @@ pub unsafe fun ReturnWords(dest: USize, words: *I32, size: I64) {
             for i in 0..count { buffer[i] = words[i] }
         }
     }
-    let make = F_get_variant_from_type_constructor()
-    let write = make(30) as ffi.CFunc[(USize,*USize) -> Unit]
+    let write = variantOps[30].pack as ffi.CFunc[(USize,*USize) -> Unit]
     write(dest,p)
     Destroy(30,p)
 }
