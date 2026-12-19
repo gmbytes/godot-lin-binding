@@ -1,0 +1,108 @@
+//! Compile the pinned Godot.Lin manifest to the same typed routes on the Web.
+import std.json
+import std.strings
+
+pub fun WebRoutes(api: ^json.JsonValue) -> String {
+    let out = StringBuilder.New()
+    out.Append("@file:NoGC\n@file:Unsafe\n@file:When(BuildTarget.ARCH == .Wasm32)\n")
+    let types = Rows(api.Get("types"))
+    out.Append("fun WebClass(i: I32) -> String {\n")
+    for i in 1..types.Len() {
+        out.Append("    if i == "+i.ToString()+" { return "+Quote(Text(Rows(types[i])[0]))+" }\n")
+    }
+    out.Append("    \"\"\n}\nfun WebMode(i: I32) -> I32 {\n")
+    for i in 1..types.Len() {
+        let mode = Text(Rows(types[i])[1])
+        if mode == "new" || mode == "resource" {
+            out.Append("    if i == "+i.ToString()+" { return "+(if mode == "new" { "1" } else { "2" })+" }\n")
+        }
+    }
+    out.Append("    0\n}\nfun WebSignal(i: I32, source: V) -> V {\n")
+    let signals = Rows(api.Get("signals"))
+    for i in 1..signals.Len() {
+        let row = Rows(signals[i])
+        out.Append("    if i == "+i.ToString()+" && WebInstance(source,"+Quote(Text(row[0]))+") { return Key("+Quote(Text(row[1]))+") }\n")
+    }
+    out.Append("    V{}\n}\nfun Call(id: I64, op: I32, args: USize, result: USize) -> Bool {\n")
+    let methods = Rows(api.Get("methods"))
+    for i in 1..methods.Len() {
+        let row = Rows(methods[i])
+        if row.Len() == 0 { continue }
+        let owner = Text(row[0])
+        let method = Text(row[1])
+        let returns = WireType(Text(row[3]))
+        var extra = ""
+        for arg in Rows(row[2]) { extra += "," + WireType(Text(arg)).ToString() }
+        out.Append("    if op == "+i.ToString()+" { return WebCall(id,args,result,"+Quote(owner)+","+Quote(method)+","+returns.ToString()+extra+") }\n")
+    }
+    out.Append("    false\n}\n")
+    out.Build()
+}
+
+// The public parameter list comes from ApiMethod on both targets. The Web
+// adapter describes raw values or borrowed object/container slots to the host.
+fun WebBody(model: ApiModel, m: Method, singleton: Bool, failure: String) -> String {
+    let out = StringBuilder.New()
+    let owner = Quote(m.owner)
+    let fail = " { return " + failure + " }\n"
+    var receiver = "receiver.slot"
+    if m.staticCall {
+        receiver = "-2"
+        out.Append("        if !(ApiClassExists(" + owner + ") ?? false)" + fail)
+    } else if singleton {
+        receiver = "-1"
+        if m.owner != "ClassDB" && m.owner != "Engine" {
+            out.Append("        if !(ApiHasSingleton(" + owner + ") ?? false)" + fail)
+        }
+    } else {
+        out.Append("        if !Compatible(receiver," + owner + "," + TagId(model,m.owner) + ")" + fail)
+    }
+
+    let args: List[String] = []
+    let strings: List[String] = []
+    for i in 0..m.args.Len() {
+        let a = m.args[i]
+        let p = "p_" + a.name
+        let v = "v" + i.ToString()
+        let kind = ApiKind(model,a.ty).ToString()
+        if ApiType(a.ty,true) == "String" {
+            strings.Push(p)
+            args.Push("WebArg{kind:" + kind + ";data:" + p + ".AsPtr() as I32;size:" + p + ".Len() as I32}")
+        } else if ApiType(a.ty,true) == "V" {
+            if kind == "24" {
+                let required = if a.required { "true" } else { "false" }
+                out.Append("        if !WebObject(" + p + "," + Quote(a.ty) + "," + TagId(model,a.ty) + "," + required + ")" + fail)
+            }
+            args.Push("WebSlot(" + kind + "," + p + ".slot)")
+        } else {
+            out.Append(PtrLocal(v,p,a.ty))
+            args.Push("WebValue(" + kind + ",(&" + v + ") as USize)")
+        }
+    }
+    var pad = "        "
+    var end = ""
+    for p in strings {
+        out.Append(pad + "pin (" + p + ") {\n")
+        end = pad + "}\n" + end
+        pad += "    "
+    }
+    let n = args.Len().ToString()
+    var ptr = "0"
+    if args.Len() != 0 {
+        out.Append(pad + "var args: Array[WebArg," + n + "] = [" + String.Join(args,", ") + "]\n")
+        ptr = "args.AsPtr() as USize"
+    }
+    let kind = if m.result == "void" { "-1" } else { ApiKind(model,m.result).ToString() }
+    let call = "WebTyped(" + receiver + "," + owner + "," + Quote(m.name) + "," + ptr + "," + n + "," + kind + ","
+    if m.result == "void" {
+        out.Append(pad + "return " + call + "0) != 0\n")
+    } else if ApiType(m.result,false) == "V" {
+        out.Append(pad + "return V{slot:" + call + "0)}\n")
+    } else {
+        out.Append(pad + PtrResult(m.result).Trim() + "\n")
+        out.Append(pad + "if " + call + "(&value) as USize) == 0" + fail)
+        out.Append(pad + "return " + (if m.result == "bool" { ".Some(value != 0)" } else { ".Some(value)" }) + "\n")
+    }
+    out.Append(end)
+    out.Build()
+}

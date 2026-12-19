@@ -6,6 +6,7 @@ struct Argument {
     name: String
     ty: String
     initial: String
+    required: Bool = false
 }
 
 struct Method {
@@ -15,6 +16,7 @@ struct Method {
     result: String
     hash: I64
     index: I64
+    staticCall: Bool = false
 }
 
 struct Target {
@@ -61,7 +63,7 @@ fun ValueNames() -> List[String] {
 fun TextType(ty: String) -> Bool { ty == "String" || ty == "StringName" }
 
 fun LinType(ty: String) -> String {
-    if ty.StartsWith("enum::") || ty == "int" { return "I64" }
+    if ty.StartsWith("enum::") || ty.StartsWith("bitfield::") || ty == "int" { return "I64" }
     if ty == "float" { return "F64" }
     if ty == "bool" { return "Bool" }
     if TextType(ty) { return "String" }
@@ -70,8 +72,29 @@ fun LinType(ty: String) -> String {
 }
 
 fun Wire(ty: String) -> String {
-    if ty.StartsWith("enum::") { return "int" }
+    if ty.StartsWith("enum::") || ty.StartsWith("bitfield::") { return "int" }
     ty
+}
+
+// Runtime Variant tags shared by the scene wire format and typed API adapters.
+fun BuiltinKind(ty: String) -> I64 {
+    if ty == "Variant" || ty == "void" { return 0 }
+    if ty.StartsWith("typedarray::") { return 28 }
+    if ty.StartsWith("typeddictionary::") { return 27 }
+    let name = Wire(ty)
+    let order = ["Nil","bool","int","float","String","Vector2","Vector2i","Rect2","Rect2i","Vector3","Vector3i","Transform2D",
+        "Vector4","Vector4i","Plane","Quaternion","AABB","Basis","Transform3D","Projection","Color","StringName","NodePath",
+        "RID","Object","Callable","Signal","Dictionary","Array","PackedByteArray","PackedInt32Array","PackedInt64Array",
+        "PackedFloat32Array","PackedFloat64Array","PackedStringArray","PackedVector2Array","PackedVector3Array","PackedColorArray","PackedVector4Array"]
+    for i in 0..order.Len() { if name == order[i] { return i } }
+    -1
+}
+
+fun WireType(name: String) -> I64 {
+    let kind = BuiltinKind(name)
+    if kind >= 0 { return kind }
+    Require(name == "Node" || IsResource(name),"Unknown Godot wire type "+name)
+    24
 }
 
 fun Default(arg: Argument) -> String {
@@ -112,7 +135,13 @@ fun SpecialSignature(key: String) -> String {
     }
 }
 
-fun ParseMethod(owner: String, raw: ^json.JsonValue, index: I64) -> Method {
+// Only nonvirtual, fixed signatures have a ptrcall ABI. Both public surfaces
+// consume the same method name, hash, argument metadata and owner.
+fun FixedSignature(raw: ^json.JsonValue) -> Bool {
+    raw.Get("is_vararg").Stringify() == "false" && raw.Get("is_virtual").Stringify() == "false"
+}
+
+fun MethodInfoFor(owner: String, raw: ^json.JsonValue, index: I64) -> Method {
     let name = Field(raw,"name")
     let key = owner + "." + name
     let args: List[Argument] = []
@@ -121,19 +150,24 @@ fun ParseMethod(owner: String, raw: ^json.JsonValue, index: I64) -> Method {
         let init = Field(arg,"default_value")
         Require(!optional || init != "", "Non-trailing default: " + key)
         optional = init != ""
-        args.Push(Argument{ name: Field(arg,"name"); ty: Field(arg,"type"); initial: init })
+        args.Push(Argument{ name: Field(arg,"name"); ty: Field(arg,"type"); initial: init; required: Field(arg,"meta") == "required" })
     }
     let ret = Field(raw.Get("return_value"),"type")
     let hash = Number(raw,"hash")
-    let m = Method{ owner:owner; name:name; args:args; result:if ret == "" { "void" } else { ret }; hash:hash; index:index }
+    Require(hash > 0 && hash <= 4294967295 && FixedSignature(raw), "Invalid method: " + key)
+    Method{ owner:owner; name:name; args:args; result:if ret == "" { "void" } else { ret }; hash:hash; index:index
+        staticCall:raw.Get("is_static").Stringify() == "true" }
+}
+
+fun ParseMethod(owner: String, raw: ^json.JsonValue, index: I64) -> Method {
+    let m = MethodInfoFor(owner,raw,index)
+    let key = owner + "." + m.name
     let fixed = SpecialSignature(key)
-    Require(hash > 0 && hash <= 4294967295 && raw.Get("is_vararg").Stringify() == "false" &&
-        raw.Get("is_static").Stringify() == "false" && raw.Get("is_virtual").Stringify() == "false" &&
-        (fixed == "" || fixed == Signature(m)), "Invalid method: " + key + " " + Signature(m))
-    if !Managed(owner,name) {
-        Require(args.Len() <= 4, "Too many arguments: " + key)
-        for a in args { _ = LinType(a.ty) }
-        if ret != "" { _ = LinType(ret) }
+    Require(!m.staticCall && (fixed == "" || fixed == Signature(m)), "Invalid method: " + key + " " + Signature(m))
+    if !Managed(owner,m.name) {
+        Require(m.args.Len() <= 4, "Too many arguments: " + key)
+        for a in m.args { _ = LinType(a.ty) }
+        if m.result != "void" { _ = LinType(m.result) }
     }
     m
 }

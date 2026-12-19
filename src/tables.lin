@@ -6,6 +6,10 @@ import std.ffi
 
 const HASH_PACKEDBYTEARRAY_SIZE: I64 = 3173160232
 const HASH_PACKEDINT32ARRAY_RESIZE: I64 = 848867239
+const HASH_ARRAY_SIZE: I64 = 3173160232
+const HASH_ARRAY_GET: I64 = 708700221
+const HASH_DICTIONARY_SIZE: I64 = 3173160232
+const HASH_DICTIONARY_GET: I64 = 2205440559
 
 unsafe var names: Array[USize,40] = Array.Zero()
 unsafe var tags: Array[USize,40] = Array.Zero()

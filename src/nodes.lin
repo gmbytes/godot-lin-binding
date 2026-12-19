@@ -95,6 +95,21 @@ fun NewString(s: *USize, data: *U8, size: I64) -> Bool {
 fun InitText(arg: *TextArg, data: *U8, size: I64, kind: I32) -> Bool {
     if !registered { return false }
     if kind == 4 { return NewString(&arg.raw,data,size) }
+    // Borrowed buffers need not be terminated. Keep the short ASCII path local
+    // to this call, and validate all other input through NewString as before.
+    if kind == 21 && size < 64 && ValidBytes(data,size) {
+        var ascii: Array[U8,64] = Array.Zero()
+        var i = 0
+        for i < size && data[i] != 0 && data[i] < 128 {
+            ascii[i] = data[i]
+            i += 1
+        }
+        if i == size {
+            let ctor = F_string_name_new_with_latin1_chars()
+            ctor(&arg.raw,ascii.AsPtr() as *ffi.CChar,0)
+            return true
+        }
+    }
     var text: USize = 0
     if !NewString(&text,data,size) { return false }
     let get = F_variant_get_ptr_constructor()

@@ -74,6 +74,21 @@ fun Validate(api: ^json.JsonValue, c: ^json.JsonValue) {
             Require(Number(Named(cfg.Get("sizes"), name),"size") == 16, "Unexpected layout: " + name)
         }
         Require(Number(Named(cfg.Get("sizes"), "Variant"),"size") == 24, "Unexpected Variant layout")
+        // ApiReturn uses two 64-bit words for non-math built-ins.
+        let layouts = Rows(cfg.Get("sizes"))
+        Require(layouts.Len() == 40, "Unexpected Variant type table")
+        for i in 0..39 {
+            let name = Field(layouts[i],"name")
+            Require(BuiltinKind(name) == i, "Unexpected built-in type order: " + name)
+            if i < 21 || i == 24 { continue }
+            let size = Number(layouts[i],"size")
+            let cls = Named(api.Get("builtin_classes"),name)
+            let drop = cls.Get("has_destructor").Stringify() == "true"
+            Require(size > 0 && size <= 16 && drop == (i != 23), "Unexpected ptrcall layout: " + name)
+            let ctor = Rows(cls.Get("constructors"))
+            Require(ctor.Len() != 0 && Number(ctor[0],"index") == 0 && Rows(ctor[0].Get("arguments")).Len() == 0,
+                "Missing default constructor: " + name)
+        }
         for name in ["Callable", "NodePath", "StringName"] {
             let defs = Rows(Named(api.Get("builtin_classes"),name).Get("constructors"))
             Require(defs.Len() >= 3 && Number(defs[2],"index") == 2, "Unexpected constructor: " + name)

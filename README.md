@@ -1,6 +1,6 @@
 # godot-lin-binding
 
-用 Lin 0.11.1 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
+用 Lin 0.14.0 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
 
 ## 在项目中使用
 
@@ -43,9 +43,19 @@ fun BindButton(root: godot.Node) -> Bool {
 
 完整场景见[裸构建示例](tests/probe/src/scenes.lin)、[起步模板](https://github.com/gmbytes/godot-lin/tree/main/framework/templates/starter)和 [Tower 敌人管理](https://github.com/gmbytes/godot-lin/blob/main/examples/tower/fixed/game_bootstrap/enemies.lin)。
 
+## 统一生成器
+
+[godot_bindgen](tools/bindgen/) 读取 Godot 的 `extension_api.json` 和 `gdextension_interface.json`。[方法模型](tools/bindgen/schema.lin) 共用继承信息、参数、返回值、签名哈希和类型编号。独立生成基础场景绑定时由 `profile.lin` 选取方法。主工程按游戏的 `api_classes` 调用 [HostBindings](tools/bindgen/host_api.lin)，临时生成同一份公开签名对应的原生或 [WASM 实现](tools/bindgen/host_web.lin)。
+
+- 原生固定签名使用 `object_method_bind_ptrcall`。按需绑定复用基础表中的方法，额外的方法按需解析。每次通过 ID 和类标签确认对象有效，临时文本在同步调用结束后释放。
+- 主工程的 Web 与微信小游戏通过 `gd_typed` 传递按类型编码的参数和结果。两块 WASM 内存彼此独立。下文的独立裸构建示例有自己的精简宿主。
+- 动态方法和可变参数由 `V.Call` 走 Variant。签名明确的 `Variant` 参数可以直接按类型传递。主工程的 `V.AsArray()`、`V.AsDictionary()` 提供借用视图，不延长宿主值的寿命。
+
+原生宿主通过 [lifecycle.lin](src/lifecycle.lin) 提供父节点类型、注册、清理和扩展信号名称四个函数。独立构建使用 `Node` 和基础信号表。主工程在临时编译目录选用自己的 `lifecycle.lin`，以 `Node2D` 接入通知、输入和按需信号，直接复用子模块的注册和连接代码。
+
 ## 生成代码的无 GC 保证
 
-[lin.toml](lin.toml) 声明 `bare = true`。生成器给每份 Lin 输出写入 `@file:NoGC`，并拒绝会引入托管运行时的代码。所有生成方法都可在没有 `hosted.lin` 的情况下使用。生成的 Lin 文件中没有 `String` 参数、`pin`、`HAS_GC` 分支、托管容器和捕获闭包。
+[lin.toml](lin.toml) 声明 `bare = true`。生成器给每份 Lin 输出写入 `@file:NoGC`，并拒绝会引入托管运行时的代码。基础场景方法都可在没有 `hosted.lin` 的情况下使用。下表的六份 Lin 文件中没有 `String` 参数、`pin`、`HAS_GC` 分支、托管容器和捕获闭包。
 
 | 生成文件 | 作用 |
 |---|---|
@@ -57,7 +67,7 @@ fun BindButton(root: godot.Node) -> Bool {
 
 `just nogc` 在临时目录移除手写字符串适配，逐个引用生成的场景方法、数学类型构造器和原生注册入口，禁用缓存并执行 `--bare` 编译和链接。还会检查产物中的运行时符号和 WASM 导入、导出。在主工程中可执行 `just binding-nogc`。另有 `just compat` 向六份生成的 Lin 源码副本逐一注入托管列表分配，要求编译器全部以 `SEM041` 拒绝。
 
-无 GC 范围是 Lin 绑定层。离线 [Lin 生成器](tools/bindgen/)、游戏状态、Godot 对象、JS 和 GDScript 宿主仍可分配内存。`hosted.lin` 也受 `@file:NoGC` 约束，只有启用 Lin 运行时才参与编译，`pin` 的借用限于同步调用。
+主工程按需生成的 `*Api` 也标记 `@file:NoGC`，在有运行时的构建中可借用 Lin 字符串。无 GC 范围是 Lin 绑定层。离线 [Lin 生成器](tools/bindgen/)、游戏状态、Godot 对象、JS 和 GDScript 宿主仍可分配内存。`hosted.lin` 也受 `@file:NoGC` 约束，只有启用 Lin 运行时才参与编译，`pin` 的借用限于同步调用。
 
 ## 调用和生命周期
 
@@ -73,7 +83,7 @@ fun BindButton(root: godot.Node) -> Bool {
 
 ## 生成与验证
 
-安装 just 和 Lin 0.11.1。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。JS 测试使用 Node.js 24 内置模块。
+安装 just 和 Lin 0.14.0。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。JS 测试使用 Node.js 24 内置模块。
 
 | 命令 | 用途 |
 |---|---|
@@ -85,10 +95,10 @@ fun BindButton(root: godot.Node) -> Bool {
 | `just compat` | 检查两次生成一致、错误签名、布局、继承和过期输出等反例 |
 | `just smoke` | 在 Windows Godot 中运行 [2D 与 UI](tests/project/main.tscn)、[动画](tests/project/enemy.tscn)和[独立 3D 场景](tests/project/stage_3d.tscn) |
 
-新增 API 先在 [profile.lin](tools/bindgen/profile.lin) 声明使用的类、方法、属性或信号。新参数类型还需要补充原生与 Web 编解码和失败用例。运行 `just generate`、`just check`、`just nogc`、`just compat` 和场景测试。提交生成物，保留本机导出的完整 JSON 和测试产物在 Git 忽略的 `bin/` 下。
+扩展裸构建的基础场景接口时，先在 [profile.lin](tools/bindgen/profile.lin) 声明使用的类、方法、属性或信号。新参数类型还需要补充原生与 Web 编解码和失败用例。运行 `just generate`、`just check`、`just nogc`、`just compat` 和场景测试。提交生成物，保留本机导出的完整 JSON 和测试产物在 Git 忽略的 `bin/` 下。
 
 ## 主工程的跨平台检查
 
-在 [godot-lin](https://github.com/gmbytes/godot-lin) 根目录运行 `just binding-all`，对 Windows、Linux、Android x86_64 与 ARM64、macOS ARM64、iOS ARM64 和 WASM 做七目标裸构建。Linux 和 Android 使用 Lin 0.11.1 的 [ELF 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/native/lin_0_11_1_elf.patch)，Apple 目标使用 [Apple 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/apple/lin_0_11_1_apple.patch)。iOS 生成静态库。`just binding-scenes` 在 Windows Godot、Chrome WebGL 2 和模拟微信宿主中运行同一组场景。交叉编译与浏览器模拟不能替代真机验收。
+在 [godot-lin](https://github.com/gmbytes/godot-lin) 根目录运行 `just binding-all`，对 Windows、Linux、Android x86_64 与 ARM64、macOS ARM64、iOS ARM64 和 WASM 做七目标裸构建。Linux 和 Android 使用 Lin 0.14.0 的 [ELF 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/native/lin_0_14_0_elf.patch)，Apple 目标使用 [Apple 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/apple/lin_0_14_0_apple.patch)。iOS 生成静态库。`just binding-scenes` 在 Windows Godot、Chrome WebGL 2 和模拟微信宿主中运行同一组场景。交叉编译与浏览器模拟不能替代真机验收。
 
 本仓库沿用 [Apache-2.0](LICENSE) 许可。

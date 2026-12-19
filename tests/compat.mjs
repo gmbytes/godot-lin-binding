@@ -47,6 +47,9 @@ try {
     reject(api,x=>get(get(x.classes,'Sprite2D').properties,'frame').type='String',/Incompatible property: Sprite2D.frame/)
     reject(api,x=>get(get(x.classes,'BaseButton').signals,'pressed').arguments=[{type:'int'}],/Signal needs an argument adapter/)
     reject(api,x=>get(x.builtin_class_member_offsets.find(t=>t.build_configuration==='float_64').classes,'Vector3').members[1].offset++,/Bad math layout/)
+    reject(api,x=>get(x.builtin_class_sizes.find(t=>t.build_configuration==='float_64').sizes,'PackedVector4Array').size=24,/Unexpected ptrcall layout/)
+    reject(api,x=>get(x.builtin_classes,'Dictionary').has_destructor=false,/Unexpected ptrcall layout/)
+    reject(api,x=>get(x.builtin_classes,'Array').constructors[0].index=1,/Missing default constructor/)
     reject(abi,x=>get(x.types,'GDExtensionCallableCustomCall').arguments.pop(),/Callback signature changed/)
     reject(abi,x=>get(x.types,'GDExtensionCallError').members.pop(),/Layout changed/)
     reject(abi,x=>get(get(x.types,'GDExtensionVariantType').values,'GDEXTENSION_VARIANT_TYPE_CALLABLE').value++,/Unexpected Variant tag/)
@@ -66,7 +69,7 @@ try {
         run(compiler,['check',dir],/SEM041.*@NoGC/)
         fs.writeFileSync(target,clean)
     }
-    console.log('PASS deterministic generation, 11 incompatible API fixtures and NoGC rejection in',generated.length,'generated files')
+    console.log('PASS deterministic generation, 14 incompatible API fixtures and NoGC rejection in',generated.length,'generated files')
 } finally {
     assert.equal(path.dirname(dir),bin)
     fs.rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:150})

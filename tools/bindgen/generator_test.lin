@@ -75,3 +75,55 @@ fun TestBorrowedStrings(t: ^testing.Test) {
     t.Assert(!raw.Contains("defer") && raw.Contains("DropText(&v0, 21); return .None"),"Clean first argument if second fails")
     t.Assert(raw.Contains("dataPositiveAction: *U8") && !raw.Contains("HAS_GC") && !raw.Contains("String") && !raw.Contains("pin ("),"Generated code has only borrowed bytes")
 }
+
+@Test
+fun TestApiMapping(t: ^testing.Test) {
+    t.Equal(ApiType("StringName",true),"String")
+    t.Equal(ApiType("StringName",false),"V")
+    t.Equal(ApiType("enum::Control.MouseFilter",true),"I64")
+    t.Equal(ApiType("bitfield::KeyModifierMask",false),"I64")
+    t.Equal(ApiType("Vector3",false),"Vector3")
+    t.Equal(ApiType("Array",false),"V")
+    t.Assert(CanConnect(json.JsonValue.Parse("{}")),"no arguments")
+    for ty in ["bool","Node"] {
+        t.Assert(CanConnect(json.JsonValue.Parse("{\"arguments\":[{\"type\":" + Quote(ty) + "}]}")),ty)
+    }
+    t.Assert(!CanConnect(json.JsonValue.Parse("{\"arguments\":[{\"type\":\"String\"}]}")),"text needs a different bridge")
+    t.Assert(!CanConnect(json.JsonValue.Parse("{\"arguments\":[{\"type\":\"Node\"},{\"type\":\"bool\"}]}")),"never discard arguments")
+}
+
+@Test
+fun TestHostedPtrcallRoutes(t: ^testing.Test) {
+    let model = ApiModel{classes:Set.New(); refs:Set.New(); tags:Map.New(); fixed:Map.New(); slots:Map.New()}
+    model.classes.Add("Node")
+    model.classes.Add("Image")
+    model.refs.Add("Image")
+    let m = Method{owner:"Node";name:"get_process_priority";args:[];result:"int";hash:123;index:1}
+    let direct = ApiMethod(model,m,false,false)
+    t.Assert(direct.Contains("ApiReceiver(receiver, 1") && direct.Contains("ApiBind(1,") &&
+        direct.Contains("var value: I64 = 0") && direct.Contains("Invoke(method, obj, 0,") &&
+        !direct.Contains(".Call(") && !direct.Contains("Mark()"),"native fixed signature uses stack storage")
+    let web = ApiMethod(model,m,false,true)
+    t.Assert(web.Contains("WebTyped(receiver.slot,\"Node\",\"get_process_priority\",0,0,2,") &&
+        !web.Contains("Invoke(") && !web.Contains(".Call("),"typed Web protocol, same signature")
+    model.fixed.Set("Node.get_process_priority","OP_NODE_GET_PROCESS_PRIORITY")
+    let shared = ApiMethod(model,m,false,false)
+    t.Assert(shared.Contains("methods[OP_NODE_GET_PROCESS_PRIORITY]") && !shared.Contains("ApiBind("),"reuse the scene method")
+    let a = Argument{name:"key";ty:"StringName";initial:""}
+    let b = Argument{name:"image";ty:"Image";initial:"";required:true}
+    let c = Argument{name:"value";ty:"Variant";initial:""}
+    let test = Method{owner:"Image";name:"example";args:[a,b,c];result:"Image";hash:456;index:2;staticCall:true}
+    let refs = ApiMethod(model,test,false,false)
+    t.Assert(refs.Contains("ApiText(&v0, p_key, 21)") && refs.Contains("ApiReceiver(p_image,") &&
+        refs.Contains("if v1 == 0 { DropText(&v0, 21); return V{} }") && refs.Contains("ApiArgumentPtr(p_value, 0)") &&
+        refs.Contains("ApiReturn(method, 0, args.AsPtr() as USize, -24)"),"required Ref, cleanup and genuine Variant parameter")
+    let ptr = Argument{name:"ptr";ty:"const void*";initial:""}
+    let opaque = Method{owner:"Node";name:"opaque";args:[ptr];result:"void";hash:789;index:3}
+    t.Assert(!DirectMethod(model,opaque) && ApiMethod(model,opaque,false,false).Contains("receiver.Call("),"no guessed pointer ABI")
+    t.Assert(!FixedSignature(json.JsonValue.Parse("{\"is_virtual\":false,\"is_vararg\":true}")),"varargs use dynamic V.Call")
+    t.Assert(!FixedSignature(json.JsonValue.Parse("{\"is_virtual\":true,\"is_vararg\":false}")),"virtuals are not native MethodBinds")
+    t.Equal(BuiltinKind("typedarray::Node"),28)
+    t.Equal(BuiltinKind("typeddictionary::String;int"),27)
+    t.Equal(BuiltinKind("PackedVector4Array"),38)
+    t.Equal(BuiltinKind("bitfield::KeyModifierMask"),2)
+}

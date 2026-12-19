@@ -6,6 +6,7 @@ import std.ffi
 
 unsafe var ptr_get_godot_version2: USize = 0
 unsafe var ptr_string_name_new_with_utf8_chars: USize = 0
+unsafe var ptr_string_name_new_with_latin1_chars: USize = 0
 unsafe var ptr_variant_get_ptr_destructor: USize = 0
 unsafe var ptr_classdb_get_method_bind: USize = 0
 unsafe var ptr_object_method_bind_ptrcall: USize = 0
@@ -40,6 +41,7 @@ unsafe var ptr_callable_custom_create2: USize = 0
 fun ClearInterface() {
     ptr_get_godot_version2 = 0
     ptr_string_name_new_with_utf8_chars = 0
+    ptr_string_name_new_with_latin1_chars = 0
     ptr_variant_get_ptr_destructor = 0
     ptr_classdb_get_method_bind = 0
     ptr_object_method_bind_ptrcall = 0
@@ -78,6 +80,8 @@ fun LoadInterface(proc: USize) -> Bool {
     if ptr_get_godot_version2 == 0 { ClearInterface(); return false }
     ptr_string_name_new_with_utf8_chars = get(ffi.CStr("string_name_new_with_utf8_chars"))
     if ptr_string_name_new_with_utf8_chars == 0 { ClearInterface(); return false }
+    ptr_string_name_new_with_latin1_chars = get(ffi.CStr("string_name_new_with_latin1_chars"))
+    if ptr_string_name_new_with_latin1_chars == 0 { ClearInterface(); return false }
     ptr_variant_get_ptr_destructor = get(ffi.CStr("variant_get_ptr_destructor"))
     if ptr_variant_get_ptr_destructor == 0 { ClearInterface(); return false }
     ptr_classdb_get_method_bind = get(ffi.CStr("classdb_get_method_bind"))
@@ -147,6 +151,10 @@ fun F_get_godot_version2() -> ffi.CFunc[(*EngineVersion) -> Unit] {
 
 fun F_string_name_new_with_utf8_chars() -> ffi.CFunc[(*USize, *ffi.CChar) -> Unit] {
     ptr_string_name_new_with_utf8_chars as ffi.CFunc[(*USize, *ffi.CChar) -> Unit]
+}
+
+fun F_string_name_new_with_latin1_chars() -> ffi.CFunc[(*USize, *ffi.CChar, U8) -> Unit] {
+    ptr_string_name_new_with_latin1_chars as ffi.CFunc[(*USize, *ffi.CChar, U8) -> Unit]
 }
 
 fun F_variant_get_ptr_destructor() -> ffi.CFunc[(I32) -> USize] {

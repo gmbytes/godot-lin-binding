@@ -123,8 +123,25 @@ fun SendCommand(id: I64, command: I32, payload: I64) -> Bool {
 }
 
 fun SignalOp(signal: Signal, target: Callable, action: I32) -> Bool {
-    if !registered || target.command <= 0 || signal.kind <= 0 || signal.kind as I64 >= signals.Len() { return false }
-    let source = AsClass(Resolve(signal.source),tags[signalTypes[signal.kind]])
+    if !registered || target.command <= 0 || signal.kind <= 0 { return false }
+    var source = Resolve(signal.source)
+    var name = TextArg{}
+    var key: USize = 0
+    if signal.kind >= 1000 {
+        if !BindExtraName(signal,&name) { return false }
+        key = (&name.raw) as USize
+    } else {
+        if signal.kind as I64 >= signals.Len() { return false }
+        source = AsClass(source,tags[signalTypes[signal.kind]])
+        key = (&signals[signal.kind]) as USize
+    }
+    // Keep ownership in this wrapper. Bare targets cannot link Lin's defer runtime.
+    let ok = InvokeSignal(signal,target,action,source,key)
+    if signal.kind >= 1000 { DropText(&name,21) }
+    ok
+}
+
+fun InvokeSignal(signal: Signal, target: Callable, action: I32, source: USize, key: USize) -> Bool {
     if source == 0 || HostReceiver(target.receiver.id) == 0 { return false }
     var i = ListenerIndex(signal,target)
     if action == 1 {
@@ -146,7 +163,7 @@ fun SignalOp(signal: Signal, target: Callable, action: I32) -> Bool {
     let create = F_callable_custom_create2()
     create(value.AsPtr() as USize,&info)
     var flags: I64 = 0
-    var args: Array[USize,3] = [(&signals[signal.kind]) as USize,value.AsPtr() as USize,(&flags) as USize]
+    var args: Array[USize,3] = [key,value.AsPtr() as USize,(&flags) as USize]
     var ok = false
     if action == 1 {
         var error: I64 = 0

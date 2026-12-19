@@ -1,0 +1,11 @@
+//! Standalone native host. An embedding host can supply this file's four hooks
+//! in its staging directory, without patching native.lin or signals.lin.
+@file:When(BuildTarget.ARCH != .Wasm32)
+@file:NoGC
+@file:Unsafe
+import std.ffi
+
+fun InitHostParent(name: *USize) { NewName(name,ffi.CStr("Node")) }
+fun InstallLifecycle(info: *ClassInfo) {}
+fun RemoveLifecycle() {}
+fun BindExtraName(signal: Signal, name: *TextArg) -> Bool { false }

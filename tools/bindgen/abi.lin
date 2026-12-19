@@ -96,7 +96,8 @@ fun Layout(c: ^json.JsonValue) -> String {
 
 fun Functions() -> List[String] {
     [
-        "get_godot_version2", "string_name_new_with_utf8_chars", "variant_get_ptr_destructor",
+        "get_godot_version2", "string_name_new_with_utf8_chars", "string_name_new_with_latin1_chars",
+        "variant_get_ptr_destructor",
         "classdb_get_method_bind", "object_method_bind_ptrcall", "classdb_construct_object3",
         "object_set_instance", "classdb_get_class_tag", "variant_get_ptr_builtin_method",
         "classdb_register_extension_class6", "classdb_register_extension_class_method",

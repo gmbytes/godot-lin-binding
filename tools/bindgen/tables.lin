@@ -32,14 +32,14 @@ fun Codes(model: List[Target]) -> String {
     out.Build()
 }
 
-fun Builtin(api: ^json.JsonValue, name: String, method: String, args: String) -> String {
+fun Builtin(api: ^json.JsonValue, name: String, method: String, args: String, returns: String) -> String {
     let cls = Named(api.Get("builtin_classes"),name)
     let m = Named(cls.Get("methods"),method)
     let params: List[String] = []
     for a in Rows(m.Get("arguments")) { params.Push(Field(a,"type")) }
     let hash = Number(m,"hash")
     Require(hash > 0 && hash <= 4294967295 && m.Get("is_vararg").Stringify() == "false" &&
-        m.Get("is_static").Stringify() == "false" && String.Join(params,",") == args && Field(m,"return_type") == "int",
+        m.Get("is_static").Stringify() == "false" && String.Join(params,",") == args && Field(m,"return_type") == returns,
         "Invalid builtin method: " + name + "." + method)
     "const HASH_" + name.ToUpper() + "_" + method.ToUpper() + ": I64 = " + hash.ToString() + "\n"
 }
@@ -47,8 +47,12 @@ fun Builtin(api: ^json.JsonValue, name: String, method: String, args: String) ->
 fun Tables(api: ^json.JsonValue, model: List[Target]) -> String {
     let out = StringBuilder.New()
     out.Append(HEADER + NATIVE + "@file:Unsafe\nimport std.ffi\n\n")
-    out.Append(Builtin(api,"PackedByteArray","size",""))
-    out.Append(Builtin(api,"PackedInt32Array","resize","int"))
+    out.Append(Builtin(api,"PackedByteArray","size","","int"))
+    out.Append(Builtin(api,"PackedInt32Array","resize","int","int"))
+    out.Append(Builtin(api,"Array","size","","int"))
+    out.Append(Builtin(api,"Array","get","int","Variant"))
+    out.Append(Builtin(api,"Dictionary","size","","int"))
+    out.Append(Builtin(api,"Dictionary","get","Variant,Variant","Variant"))
     let types = (model.Len()+1).ToString()
     let methods = (Count(model)+1).ToString()
     let signals = (SignalCount(model)+1).ToString()

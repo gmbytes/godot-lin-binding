@@ -27,6 +27,24 @@ fun TextPrefix(m: Method, a: Argument) -> String {
     ""
 }
 
+// Shared ptrcall ABI for the bare scene profile and the on-demand classes.
+// A boolean occupies one byte. All other scalar and math inputs are typed locals.
+fun PtrLocal(v: String, p: String, ty: String) -> String {
+    if ty == "bool" { return "        var " + v + ": U8 = if " + p + " { 1 } else { 0 }\n" }
+    "        var " + v + " = " + p + "\n"
+}
+
+fun PtrArguments(args: List[String]) -> String {
+    if args.Len() == 0 { return "" }
+    "        var args: Array[USize," + args.Len().ToString() + "] = [" + String.Join(args,", ") + "]\n"
+}
+
+fun PtrResult(ty: String) -> String {
+    let raw = if ty == "Node" { "USize" } else if ty == "bool" { "U8" } else { LinType(ty) }
+    let zero = if raw == "F64" { "0.0" } else if Has(ValueNames(),raw) { raw + "{}" } else { "0" }
+    "        var value: " + raw + " = " + zero + "\n"
+}
+
 fun Body(m: Method, owner: String) -> String {
     let out = StringBuilder.New()
     let args: List[String] = []
@@ -56,16 +74,14 @@ fun Body(m: Method, owner: String) -> String {
         } else if IsResource(a.ty) {
             out.Append("        var " + v + " = ResourcePtr(" + p + ".id, " + Id(a.ty) + ")\n")
             out.Append("        if " + v + " == 0" + fail)
-        } else if a.ty == "bool" {
-            out.Append("        var " + v + ": U8 = if " + p + " { 1 } else { 0 }\n")
         } else {
-            out.Append("        var " + v + " = " + p + "\n")
+            out.Append(PtrLocal(v,p,a.ty))
         }
         args.Push("(&" + v + ") as USize")
     }
     var ptr = "0"
     if args.Len() > 0 {
-        out.Append("        var args: Array[USize," + args.Len().ToString() + "] = [" + String.Join(args,", ") + "]\n")
+        out.Append(PtrArguments(args))
         ptr = "args.AsPtr() as USize"
     }
     let prefix = "Call(" + receiver + ", " + op + ", " + ptr + ", "
@@ -74,9 +90,7 @@ fun Body(m: Method, owner: String) -> String {
             out.Append("        let ok = " + prefix + "0)\n        " + cleanup + "ok\n")
         }
     } else {
-        let ty = if m.result == "Node" { "USize" } else if m.result == "bool" { "U8" } else { LinType(m.result) }
-        let zero = if ty == "F64" { "0.0" } else if Has(ValueNames(),ty) { ty + "{}" } else { "0" }
-        out.Append("        var value: " + ty + " = " + zero + "\n")
+        out.Append(PtrResult(m.result))
         out.Append("        let ok = " + prefix + "(&value) as USize)\n        " + cleanup + "if !ok { return " + Failure(m) + " }\n")
         let result = if m.result == "Node" { "Node{ id: NodeResult(value) }" } else if m.result == "bool" { ".Some(value != 0)" } else { ".Some(value)" }
         out.Append("        " + result + "\n")

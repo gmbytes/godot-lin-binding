@@ -83,7 +83,7 @@ pub unsafe fun Register(callback: USize, readFrame: USize, createState: USize, f
     var resizeName: USize = 0
     NewName(&sizeName, ffi.CStr("size"))
     NewName(&resizeName, ffi.CStr("resize"))
-    NewName(&parentName, ffi.CStr("Node"))
+    InitHostParent(&parentName)
     NewName(&className, ffi.CStr("LinHost"))
     let builtin = F_variant_get_ptr_builtin_method()
     bytesSize = builtin(29, &sizeName, HASH_PACKEDBYTEARRAY_SIZE)
@@ -101,6 +101,7 @@ pub unsafe fun Register(callback: USize, readFrame: USize, createState: USize, f
         create_instance_func: ffi.CFunc.Of(Construct).Addr() as USize
         free_instance_func: ffi.CFunc.Of(Release).Addr() as USize
     }
+    InstallLifecycle(&info)
     let addClass = F_classdb_register_extension_class6()
     addClass(library, &className, &parentName, &info)
     var key: USize = 0
@@ -133,6 +134,7 @@ pub unsafe fun Register(callback: USize, readFrame: USize, createState: USize, f
 pub fun Stop() {
     if registered {
         ClearConnections(0)
+        RemoveLifecycle()
         ClearResources()
         ClearTables()
         let drop = F_classdb_unregister_extension_class()
