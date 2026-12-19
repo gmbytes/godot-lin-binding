@@ -74,12 +74,12 @@ struct ApiModel {
     classes: Set[String]
     refs: Set[String]
     tags: Map[String,I64]
-    fixed: Map[String,String]
+    sceneMethods: Map[String,String]
     slots: Map[String,I64]
 }
 
 fun ApiModelFor(api: ^json.JsonValue) -> ApiModel {
-    let model = ApiModel{classes:Set.New(); refs:Set.New(); tags:Map.New(); fixed:Map.New(); slots:Map.New()}
+    let model = ApiModel{classes:Set.New(); refs:Set.New(); tags:Map.New(); sceneMethods:Map.New(); slots:Map.New()}
     for cls in Rows(api.Get("classes")) {
         let name = Field(cls,"name")
         model.classes.Add(name)
@@ -87,7 +87,7 @@ fun ApiModelFor(api: ^json.JsonValue) -> ApiModel {
     }
     // A scene method already has a validated MethodBind. Never resolve it twice.
     for target in Model(api) {
-        for m in target.methods { model.fixed.Set(m.owner + "." + m.name, Op(m)) }
+        for m in target.methods { model.sceneMethods.Set(m.owner + "." + m.name, Op(m)) }
     }
     model
 }
@@ -154,9 +154,9 @@ fun DirectBody(model: ApiModel, m: Method, singleton: Bool, failure: String) -> 
         let receiver = if singleton { "ApiSingleton(" } else { "ApiReceiver(receiver, " }
         out.Append("        let obj = " + receiver + owner + ")\n        if obj == 0" + reject)
     }
-    let fixed = model.fixed.GetOr(m.owner + "." + m.name,"")
-    if fixed != "" {
-        out.Append("        let method = methods[" + fixed + "]\n")
+    let sceneOp = model.sceneMethods.GetOr(m.owner + "." + m.name,"")
+    if sceneOp != "" {
+        out.Append("        let method = methods[" + sceneOp + "]\n")
     } else {
         out.Append("        let method = ApiBind(" + MethodSlot(model,m) + ", ffi.CStr(" + Quote(m.owner) + "), ffi.CStr(" + Quote(m.name) + "), " + m.hash.ToString() + ")\n")
     }

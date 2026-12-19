@@ -73,7 +73,7 @@ fun TestBorrowedStrings(t: ^testing.Test) {
     let m = Method{ owner:"Input"; name:"get_axis"; args:[negative,positive]; result:"float"; hash:123; index:1 }
     let raw = Wrapper(m,"Input",false)
     t.Assert(!raw.Contains("defer") && raw.Contains("DropText(&v0, 21); return .None"),"Clean first argument if second fails")
-    t.Assert(raw.Contains("dataPositiveAction: *U8") && !raw.Contains("HAS_GC") && !raw.Contains("String") && !raw.Contains("pin ("),"Generated code has only borrowed bytes")
+    t.Assert(raw.Contains("dataPositiveAction: *U8") && !raw.Contains("HAS_GC") && !raw.Contains("String") && !raw.Contains("fixed ("),"Generated code has only borrowed bytes")
 }
 
 @Test
@@ -94,7 +94,7 @@ fun TestApiMapping(t: ^testing.Test) {
 
 @Test
 fun TestHostedPtrcallRoutes(t: ^testing.Test) {
-    let model = ApiModel{classes:Set.New(); refs:Set.New(); tags:Map.New(); fixed:Map.New(); slots:Map.New()}
+    let model = ApiModel{classes:Set.New(); refs:Set.New(); tags:Map.New(); sceneMethods:Map.New(); slots:Map.New()}
     model.classes.Add("Node")
     model.classes.Add("Image")
     model.refs.Add("Image")
@@ -106,7 +106,7 @@ fun TestHostedPtrcallRoutes(t: ^testing.Test) {
     let web = ApiMethod(model,m,false,true)
     t.Assert(web.Contains("WebTyped(receiver.slot,\"Node\",\"get_process_priority\",0,0,2,") &&
         !web.Contains("Invoke(") && !web.Contains(".Call("),"typed Web protocol, same signature")
-    model.fixed.Set("Node.get_process_priority","OP_NODE_GET_PROCESS_PRIORITY")
+    model.sceneMethods.Set("Node.get_process_priority","OP_NODE_GET_PROCESS_PRIORITY")
     let shared = ApiMethod(model,m,false,false)
     t.Assert(shared.Contains("methods[OP_NODE_GET_PROCESS_PRIORITY]") && !shared.Contains("ApiBind("),"reuse the scene method")
     let a = Argument{name:"key";ty:"StringName";initial:""}

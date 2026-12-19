@@ -65,7 +65,7 @@ try {
         const src=read(file)
         assert.match(src,/^@file:NoGC$/m,file)
         if (generated.includes(file)) {
-            assert.doesNotMatch(src,/\b(?:String|List|Map|Set|GcHandle|HAS_GC|box|pin|defer|dyn)\b|\^\w+/,file)
+            assert.doesNotMatch(src,/\b(?:String|List|Map|Set|GcHandle|HAS_GC|box|fixed|defer|dyn)\b|\^\w+/,file)
         }
         fs.writeFileSync(path.join(core,'src',file),src)
     }
@@ -88,7 +88,7 @@ try {
     const regular=process.env.LIN || 'lin'
     const targets=elf && apple ? [
         ['x86_64-linux','so',elf],['x86_64-android','so',elf],['aarch64-android','so',elf],
-        ['aarch64-macos','dylib',apple],['aarch64-ios','a',apple]
+        ['aarch64-macos','dylib',regular],['aarch64-ios','a',apple]
     ] : [['x86_64-windows','dll',regular],['wasm32-none','wasm',regular]]
     for (const [target,extension,compiler] of targets) {
         const out=path.join(dir,target+'.'+extension)
@@ -109,5 +109,5 @@ try {
 } finally {
     assert.equal(path.dirname(dir),bin)
     // Windows 的文件扫描器可能在编译进程退出后短暂持有刚生成的动态库。
-    fs.rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:150})
+    await fs.promises.rm(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200})
 }

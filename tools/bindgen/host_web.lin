@@ -82,7 +82,7 @@ fun WebBody(model: ApiModel, m: Method, singleton: Bool, failure: String) -> Str
     var pad = "        "
     var end = ""
     for p in strings {
-        out.Append(pad + "pin (" + p + ") {\n")
+        out.Append(pad + "fixed (" + p + ") {\n")
         end = pad + "}\n" + end
         pad += "    "
     }

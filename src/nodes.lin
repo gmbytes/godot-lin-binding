@@ -191,8 +191,8 @@ fun ChangeParent(id: I64, child: I64, add: Bool) -> Bool {
     } else if before != id { return false }
     var obj = Resolve(child)
     var readable: U8 = 0
-    var internal: I64 = 0
-    var args: Array[USize,3] = [(&obj) as USize, (&readable) as USize, (&internal) as USize]
+    var internalMode: I64 = 0
+    var args: Array[USize,3] = [(&obj) as USize, (&readable) as USize, (&internalMode) as USize]
     let op = if add { OP_NODE_ADD_CHILD } else { OP_NODE_REMOVE_CHILD }
     if !Call(id, op, args.AsPtr() as USize, 0) { return false }
     target.IsValid() && target.GetParent().id == (if add { id } else { 0 })

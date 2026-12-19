@@ -162,8 +162,8 @@ fun MethodInfoFor(owner: String, raw: ^json.JsonValue, index: I64) -> Method {
 fun ParseMethod(owner: String, raw: ^json.JsonValue, index: I64) -> Method {
     let m = MethodInfoFor(owner,raw,index)
     let key = owner + "." + m.name
-    let fixed = SpecialSignature(key)
-    Require(!m.staticCall && (fixed == "" || fixed == Signature(m)), "Invalid method: " + key + " " + Signature(m))
+    let expected = SpecialSignature(key)
+    Require(!m.staticCall && (expected == "" || expected == Signature(m)), "Invalid method: " + key + " " + Signature(m))
     if !Managed(owner,m.name) {
         Require(m.args.Len() <= 4, "Too many arguments: " + key)
         for a in m.args { _ = LinType(a.ty) }

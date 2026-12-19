@@ -1,21 +1,25 @@
-set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command"]
+set windows-shell := ["cmd.exe", "/d", "/c"]
 set quiet
 
-invoke := if os() == "windows" { "& " } else { "" }
-lin := invoke + '"' + env("LIN", "lin") + '"'
-godot := invoke + '"' + env("GODOT", "godot") + '"'
+# Windows 通过环境变量交给 cmd 单次展开，保留可执行文件路径中的空格。
+export _LIN_TOOL := '"' + env("LIN", "lin") + '"'
+export _GODOT_TOOL := '"' + env("GODOT", "godot") + '"'
+lin := if os() == "windows" { "%_LIN_TOOL%" } else { quote(env("LIN", "lin")) }
+godot := if os() == "windows" { "%_GODOT_TOOL%" } else { quote(env("GODOT", "godot")) }
 exe := if os() == "windows" { ".exe" } else { "" }
+bindgen := if os() == "windows" { 'bin\bindgen.exe' } else { './bin/bindgen' }
 
 default:
     just --list
 
 [windows]
 _init:
-    New-Item -ItemType Directory -Force -Path bin/api,bin/project/.godot | Out-Null
+    {{if path_exists('bin/api') == 'true' { '' } else { 'mkdir bin\api' } }}
+    {{if path_exists('bin/project') == 'true' { '' } else { 'mkdir bin\project' } }}
 
 [unix]
 _init:
-    mkdir -p bin/api bin/project/.godot
+    mkdir -p bin/api bin/project
 
 # 两份接口描述由同一个 Godot 4.8 Standard 导出。
 [working-directory: 'bin/api']
@@ -27,11 +31,11 @@ _bindgen: _dump
 
 # 重新生成 Git 中的接口源码
 generate: _bindgen
-    {{invoke}}./bin/bindgen{{exe}} bin/api src write
+    {{bindgen}} bin/api src write
 
 # 比对生成结果，保持源码不变
 check: _bindgen
-    {{invoke}}./bin/bindgen{{exe}} bin/api src check
+    {{bindgen}} bin/api src check
 
 # 无需安装 Godot，检查绑定包并以无运行时模式编译两个后端
 test: _init
@@ -55,5 +59,4 @@ compat: check
 # 用 Windows x64 Godot 4.8 启动隔离验证工程
 [windows]
 smoke: check test
-    $ErrorActionPreference = "Stop"; Copy-Item -Path tests/project/* -Destination bin/project -Force; [IO.File]::WriteAllText((Join-Path (Get-Location) 'bin/project/.godot/extension_list.cfg'), "res://probe.gdextension`n")
-    $lines = {{godot}} --headless --path bin/project --quit-after 120; $code = $LASTEXITCODE; $lines; if ($code -ne 0 -or !($lines -match 'BINDING_PASS Windows') -or ($lines -match 'BINDING_FAIL|ERROR:')) { throw "Godot binding smoke failed" }
+    node tests/smoke.mjs

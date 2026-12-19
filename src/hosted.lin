@@ -1,71 +1,71 @@
 //! 手写兼容层，仅在宿主带有 Lin 运行时时提供。只在同步调用期间借用已有文本。
-//! 核心生成文件完全不依赖 String.AsPtr、pin 或任何 HAS_GC 分支。
+//! 核心生成文件完全不依赖 String.AsPtr、fixed 或任何 HAS_GC 分支。
 @file:NoGC
 @file:When(BuildTarget.HAS_GC)
 @file:Unsafe
 
 def Node {
     pub fun GetNode(self, path: String) -> Node {
-        pin (path) { return self.GetNodeUtf8(path.AsPtr(),path.Len()) }
+        fixed (path) { return self.GetNodeUtf8(path.AsPtr(),path.Len()) }
     }
     pub fun GetLabel(self, path: String) -> Label {
-        pin (path) { return self.GetLabelUtf8(path.AsPtr(),path.Len()) }
+        fixed (path) { return self.GetLabelUtf8(path.AsPtr(),path.Len()) }
     }
     pub fun GetButton(self, path: String) -> Button {
-        pin (path) { return self.GetButtonUtf8(path.AsPtr(),path.Len()) }
+        fixed (path) { return self.GetButtonUtf8(path.AsPtr(),path.Len()) }
     }
     pub fun GetNode2D(self, path: String) -> Node2D {
-        pin (path) { return self.GetNode2DUtf8(path.AsPtr(),path.Len()) }
+        fixed (path) { return self.GetNode2DUtf8(path.AsPtr(),path.Len()) }
     }
     pub fun GetNode3D(self, path: String) -> Node3D {
-        pin (path) { return self.GetNode3DUtf8(path.AsPtr(),path.Len()) }
+        fixed (path) { return self.GetNode3DUtf8(path.AsPtr(),path.Len()) }
     }
 }
 
 def Label {
     pub fun SetText(self, text: String) -> Bool {
-        pin (text) { return self.SetTextUtf8(text.AsPtr(),text.Len()) }
+        fixed (text) { return self.SetTextUtf8(text.AsPtr(),text.Len()) }
     }
 }
 
 def Button {
     pub fun SetText(self, text: String) -> Bool {
-        pin (text) { return self.SetTextUtf8(text.AsPtr(),text.Len()) }
+        fixed (text) { return self.SetTextUtf8(text.AsPtr(),text.Len()) }
     }
 }
 
 def AnimationPlayer {
     pub fun Play(self, name: String) -> Bool {
-        pin (name) { return self.PlayUtf8(name.AsPtr(),name.Len()) }
+        fixed (name) { return self.PlayUtf8(name.AsPtr(),name.Len()) }
     }
 }
 
 def AnimatedSprite2D {
     pub fun Play(self, name: String) -> Bool {
-        pin (name) { return self.PlayUtf8(name.AsPtr(),name.Len()) }
+        fixed (name) { return self.PlayUtf8(name.AsPtr(),name.Len()) }
     }
 }
 
 def ResourceLoader {
     pub fun LoadPackedScene(path: String) -> PackedScene {
-        pin (path) { return ResourceLoader.LoadPackedSceneUtf8(path.AsPtr(),path.Len()) }
+        fixed (path) { return ResourceLoader.LoadPackedSceneUtf8(path.AsPtr(),path.Len()) }
     }
     pub fun LoadTexture2D(path: String) -> Texture2D {
-        pin (path) { return ResourceLoader.LoadTexture2DUtf8(path.AsPtr(),path.Len()) }
+        fixed (path) { return ResourceLoader.LoadTexture2DUtf8(path.AsPtr(),path.Len()) }
     }
     pub fun LoadAudioStream(path: String) -> AudioStream {
-        pin (path) { return ResourceLoader.LoadAudioStreamUtf8(path.AsPtr(),path.Len()) }
+        fixed (path) { return ResourceLoader.LoadAudioStreamUtf8(path.AsPtr(),path.Len()) }
     }
     pub fun LoadMesh(path: String) -> Mesh {
-        pin (path) { return ResourceLoader.LoadMeshUtf8(path.AsPtr(),path.Len()) }
+        fixed (path) { return ResourceLoader.LoadMeshUtf8(path.AsPtr(),path.Len()) }
     }
 }
 
 def Input {
     pub fun IsActionPressed(action: String) -> ?Bool {
-        pin (action) { return Input.IsActionPressedUtf8(action.AsPtr(),action.Len()) }
+        fixed (action) { return Input.IsActionPressedUtf8(action.AsPtr(),action.Len()) }
     }
     pub fun GetAxis(negative: String, positive: String) -> ?F64 {
-        pin (negative,positive) { return Input.GetAxisUtf8(negative.AsPtr(),negative.Len(),positive.AsPtr(),positive.Len()) }
+        fixed (negative,positive) { return Input.GetAxisUtf8(negative.AsPtr(),negative.Len(),positive.AsPtr(),positive.Len()) }
     }
 }

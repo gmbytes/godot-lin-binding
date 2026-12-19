@@ -72,5 +72,5 @@ try {
     console.log('PASS deterministic generation, 14 incompatible API fixtures and NoGC rejection in',generated.length,'generated files')
 } finally {
     assert.equal(path.dirname(dir),bin)
-    fs.rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:150})
+    await fs.promises.rm(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200})
 }
