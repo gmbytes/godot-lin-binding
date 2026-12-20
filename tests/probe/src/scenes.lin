@@ -139,10 +139,13 @@ fun Capacity() -> I32 {
         if scenes[i].id == 0 { return -701 }
     }
     if godot.ResourceLoader.LoadPackedSceneUtf8(path,16).id != 0 { return -702 }
-    let stale = scenes[43]
-    if !stale.Release() { return -703 }
-    scenes[43] = godot.ResourceLoader.LoadPackedSceneUtf8(path,16)
-    if stale.IsValid() || stale.Release() || !scenes[43].IsValid() { return -704 }
+    // 每次只空出一格，逐一检查全部 128 个槽的旧句柄。
+    for i in 0..scenes.Len() {
+        let stale = scenes[i]
+        if !stale.Release() { return -703 }
+        scenes[i] = godot.ResourceLoader.LoadPackedSceneUtf8(path,16)
+        if stale.IsValid() || stale.Release() || !scenes[i].IsValid() { return -704 }
+    }
     for i in 0..scenes.Len() { if !scenes[i].Release() { return -705 } }
     let pressed = button.Pressed()
     for i in 0..256 {

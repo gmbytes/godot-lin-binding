@@ -192,8 +192,10 @@ fun SpatialPath() -> I32 {
 fun SpatialNavigation() -> I32 {
     let agent = stage3d.GetNavigationAgent3DUtf8(ffi.CStr("Character/Agent") as *U8,15)
     if !agent.SetMaxSpeed(3.5) || (agent.GetMaxSpeed() ?? -1.0) != 3.5 || (agent.DistanceToTarget() ?? 0.0) < 4.0 { return -865 }
-    if agent.GetNextPathPosition() == .None || !(agent.IsTargetReachable() ?? false) ||
-        (agent.IsNavigationFinished() ?? true) || (agent.GetPathLength() ?? 0.0) < 4.0 { return -866 }
+    if agent.GetNextPathPosition() == .None { return -866 }
+    if !(agent.IsTargetReachable() ?? false) { return -868 }
+    if agent.IsNavigationFinished() ?? true { return -869 }
+    if (agent.GetPathLength() ?? 0.0) < 4.0 { return -870 }
     let finish = agent.GetFinalPosition() ?? godot.Vector3{}
     if finish.x < 2.39 || finish.x > 2.41 { return -867 }
     1

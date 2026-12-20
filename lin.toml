@@ -1,5 +1,6 @@
 [package]
+lin = "=0.19.0"
 name = "godot"
-version = "0.1.0"
+version = "0.2.0-preview"
 entry = "src"
 bare = true

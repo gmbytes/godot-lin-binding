@@ -1,5 +1,6 @@
 set windows-shell := ["cmd.exe", "/d", "/c"]
 set quiet
+export LIN_TOOLCHAIN := 'local'
 
 # Windows 通过环境变量交给 cmd 单次展开，保留可执行文件路径中的空格。
 export _LIN_TOOL := '"' + env("LIN", "lin") + '"'

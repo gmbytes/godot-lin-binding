@@ -5,7 +5,18 @@
 
 unsafe var refs: Array[USize,128] = Array.Zero()
 unsafe var tickets: Array[I64,128] = Array.Zero()
-unsafe var sequence: I64 = 0
+// Slots are reused from a fixed stack. IDs advance by 128 per slot and
+// never wrap, so a stale ID cannot become valid again after reuse.
+unsafe var freeSlots: Array[I64,128] = Array.Zero()
+unsafe var freeCount: I64 = 128
+
+@Inline
+fun FreeResource(id: I64) {
+    if id <= 9223372036854775807 - 128 {
+        freeSlots[freeCount] = id + 128
+        freeCount += 1
+    }
+}
 
 fun ResourcePtr(id: I64, kind: I32) -> USize {
     let index = id & 127
@@ -15,9 +26,12 @@ fun ResourcePtr(id: I64, kind: I32) -> USize {
 }
 
 fun DropRef(index: I64) {
+    // Releasing a Godot Ref may re-enter Lin. Invalidate first, recycle last.
+    let id = tickets[index]
     tickets[index] = 0
     let set = F_ref_set_object()
     _ = set((&refs[index]) as USize, 0)
+    FreeResource(id)
 }
 
 fun ClearResources() {
@@ -50,18 +64,15 @@ fun LoadRef(kind: I32, path: *TextArg) -> I64 {
     CallResource(0,OP_RESOURCELOADER_LOAD,args.AsPtr() as USize,kind)
 }
 
+@Inline
 fun ReserveResource() -> I64 {
-    if !registered { return 0 }
-    for _ in 0..refs.Len() {
-        if sequence >= 9223372036854775807 { return 0 }
-        sequence += 1
-        let id = sequence
-        let index = id & 127
-        if tickets[index] != 0 { continue }
-        tickets[index] = id
-        return id
-    }
-    0
+    if !registered || freeCount == 0 { return 0 }
+    freeCount -= 1
+    // A zero marks an untouched stack entry, initially its own slot.
+    let saved = freeSlots[freeCount]
+    let id = if saved == 0 { 128 + freeCount } else { saved }
+    tickets[id & 127] = id
+    id
 }
 
 // ptrcall writes a Ref<T> into the reserved slot. A null return, failed
@@ -82,7 +93,11 @@ fun CreateResource(kind: I32) -> I64 {
     if id == 0 { return 0 }
     let index = id & 127
     let obj = CreateObject(kind)
-    if obj == 0 { tickets[index] = 0; return 0 }
+    if obj == 0 {
+        tickets[index] = 0
+        FreeResource(id)
+        return 0
+    }
     // Godot 4.8 construct_object3 transfers one reference to the caller.
     // ref_set_object obtains its own copy. Leave exactly that copy in the slot.
     let set = F_ref_set_object()

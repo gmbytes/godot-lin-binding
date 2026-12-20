@@ -1,6 +1,8 @@
 # godot-lin-binding
 
-用 Lin 0.16.1 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
+`0.2.0-preview` 用 Lin 0.19.0 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
+
+原生资源表用固定的空闲栈管理 128 个引用槽。每个槽独立递增代次，释放时先让旧句柄失效，等 Godot 引用释放后再回收槽位。容量测试覆盖满载拒绝、逐槽复用和重复释放。
 
 ## 在项目中使用
 
@@ -105,7 +107,7 @@ fun Sync(actor: Actor, button: godot.Button, x: I32, y: I32, frame: I64, health:
 
 ## 生成与验证
 
-安装 just 和 Lin 0.16.1。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。Just 直接调用 Lin 和 Godot。自动化测试使用 Node.js 24 内置模块，`just smoke` 在 `bin/` 内新建临时工程，核对运行日志后清理。
+安装 just 和 Lin 0.19.0。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。Just 直接调用 Lin 和 Godot。自动化测试使用 Node.js 24 内置模块，`just smoke` 在 `bin/` 内新建临时工程，核对运行日志后清理。
 
 | 命令 | 用途 |
 |---|---|
@@ -121,7 +123,7 @@ fun Sync(actor: Actor, button: godot.Button, x: I32, y: I32, frame: I64, health:
 
 ## 主工程的跨平台检查
 
-在 [godot-lin](https://github.com/gmbytes/godot-lin) 根目录运行 `just binding-all`，对 Windows、Linux、Android x86_64 与 ARM64、macOS ARM64、iOS ARM64 和 WASM 做七目标裸构建。Windows、Linux 和 Android 游戏使用 Lin 0.16.1 的 [原生补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/native/lin_0_16_1_native.patch)，iOS 静态库使用 [Apple 补丁](https://github.com/gmbytes/godot-lin/blob/main/framework/platforms/apple/lin_0_16_1_apple.patch)。macOS 动态库使用官方编译器。
+在 [godot-lin](https://github.com/gmbytes/godot-lin) 根目录运行 `just binding-all`，对 Windows、Linux、Android x86_64 与 ARM64、macOS ARM64、iOS ARM64 和 WASM 做七目标裸构建。主仓库使用官方 Lin 工具链，Linux、Android 和 Apple 静态库的宿主链接由主仓库完成。详见[工具链说明](https://github.com/gmbytes/godot-lin/blob/main/docs/validation.md#lin-工具链)。
 
 主工程的 `just binding-scenes` 在 Windows Godot 和完整 WebGL 2 上运行 [3D 测试场景](tests/project/stage_3d.tscn)，截取完整 Web 的实帧到 `bin/reports/bindings/stage_3d.png`。精简 Web 和微信浏览器模拟检查 2D 行为及缺失 3D 类时的失败返回。交叉编译与浏览器模拟不能替代真机验收。
 
