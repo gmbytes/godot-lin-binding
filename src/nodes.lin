@@ -94,6 +94,26 @@ fun Call(id: I64, op: I32, args: USize, result: USize) -> Bool {
     true
 }
 
+@Inline
+fun CallNode(id: I64, op: I32, kind: I32, args: USize, result: USize) -> Bool {
+    let method = methods[op]
+    if method == 0 { return false }
+    let obj = NodeReceiver(id, tags[kind])
+    if obj == 0 { return false }
+    Invoke(method, obj, args, result)
+    true
+}
+
+@Inline
+fun CallNodeBase(id: I64, op: I32, args: USize, result: USize) -> Bool {
+    let method = methods[op]
+    if method == 0 { return false }
+    let obj = NodeBaseReceiver(id)
+    if obj == 0 { return false }
+    Invoke(method, obj, args, result)
+    true
+}
+
 // Godot String 本身是一个指针大小的值。构造失败仍要析构已初始化的对象。
 fun NewString(s: *USize, data: *U8, size: I64) -> Bool {
     if !ValidBytes(data,size) { return false }
@@ -131,7 +151,15 @@ fun InitText(arg: *TextArg, data: *U8, size: I64, kind: I32) -> Bool {
     true
 }
 
-fun DropText(arg: *TextArg, kind: I32) { Destroy(kind,&arg.raw) }
+@Inline
+fun DropText(arg: *TextArg, kind: I32) {
+    if arg.len < 0 {
+        arg.raw = 0
+        arg.len = 0
+        return
+    }
+    Destroy(kind,&arg.raw)
+}
 
 fun ReadText(id: I64, op: I32, args: USize, data: *U8, size: I64) -> I64 {
     if !ValidBytes(data,size) { return -1 }

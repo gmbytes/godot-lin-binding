@@ -52,6 +52,12 @@ fun Call(id: I64, op: I32, args: USize, result: USize) -> Bool {
     id >= 0 && id <= 2147483647 && HostCall(id as I32,op,args as I32,result as I32,SizeOf[USize]() as I32) == 1
 }
 
+@Inline
+fun CallNode(id: I64, op: I32, kind: I32, args: USize, result: USize) -> Bool { Call(id, op, args, result) }
+
+@Inline
+fun CallNodeBase(id: I64, op: I32, args: USize, result: USize) -> Bool { Call(id, op, args, result) }
+
 fun InitText(arg: *TextArg, data: *U8, size: I64, kind: I32) -> Bool {
     if !ValidBytes(data,size) { return false }
     arg.raw = data as USize

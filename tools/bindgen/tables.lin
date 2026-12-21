@@ -20,7 +20,14 @@ fun Routes(model: List[Target]) -> String {
     for t in model {
         for m in t.methods {
             if Managed(t.name,m.name) || m.result == "String" || IsResource(m.result) { continue }
-            out.Append("@Inline\n" + RouteSignature(t.name,m.name) + " { Call(id, " + Op(m) + ", args, result) }\n")
+            let dispatch = if t.name == "Node" {
+                "CallNodeBase(id, " + Op(m) + ", args, result)"
+            } else if t.isNode {
+                "CallNode(id, " + Op(m) + ", " + Id(t.name) + ", args, result)"
+            } else {
+                "Call(id, " + Op(m) + ", args, result)"
+            }
+            out.Append("@Inline\n" + RouteSignature(t.name,m.name) + " { " + dispatch + " }\n")
         }
     }
     out.Build()

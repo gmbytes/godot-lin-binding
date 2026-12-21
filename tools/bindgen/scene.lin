@@ -149,11 +149,11 @@ fun Wrapper(m: Method, owner: String, full: Bool) -> String {
     let signature = "    " + access + method + "(" + String.Join(params,", ") + ") -> " + Result(m)
     let target = if owner == "Input" { "Input." } else { "self." }
     if owner != m.owner {
-        return signature + " { self.As" + m.owner + "()." + method + "(" + String.Join(forward,", ") + ") }\n"
+        return "    @Inline\n" + signature + " { self.As" + m.owner + "()." + method + "(" + String.Join(forward,", ") + ") }\n"
     }
     if !full && hasDefaults {
         let other = Name(m) + "Ex" + if raw { "Utf8" } else { "" }
-        return signature + " { " + target + other + "(" + String.Join(args,", ") + ") }\n"
+        return "    @Inline\n" + signature + " { " + target + other + "(" + String.Join(args,", ") + ") }\n"
     }
     signature + " {\n" + Body(m,owner) + "    }\n"
 }
@@ -219,7 +219,7 @@ fun Scene(model: List[Target]) -> String {
             for base in model {
                 if base.name != owner { index += base.signals.Len(); continue }
                 if owner != name && (base.isNode || IsResource(owner)) {
-                    out.Append("    pub fun As" + owner + "(self) -> " + owner + " { " + owner + "{ id: self.id } }\n")
+                    out.Append("    @Inline\n    pub fun As" + owner + "(self) -> " + owner + " { " + owner + "{ id: self.id } }\n")
                 }
                 for m in base.methods {
                     if Managed(owner,m.name) || seen.Has(m.name) { continue }

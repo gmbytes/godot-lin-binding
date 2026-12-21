@@ -16,13 +16,13 @@ fun MathBindings() -> String {
     output.Append("@file:NoGC\n@file:Unsafe\n")
     for name in ValueNames() {
         let kind = WireType(name).ToString()
-        output.Append("pub fun Box" + name + "(value: " + name + ") -> V {\n")
+        output.Append("@Inline\npub fun Box" + name + "(value: " + name + ") -> V {\n")
         output.Append("    var raw = value\n    V{slot:StackPack(" + kind + ",(&raw) as USize,SizeOf[" + name + "]() as I32)}\n}\n")
     }
     output.Append("def V {\n")
     for name in ValueNames() {
         let kind = WireType(name).ToString()
-        output.Append("    pub fun As" + name + "(self) -> ?" + name + " {\n")
+        output.Append("    @Inline\n    pub fun As" + name + "(self) -> ?" + name + " {\n")
         output.Append("        var value = " + name + "{}\n        let n = SizeOf[" + name + "]() as I32\n")
         output.Append("        if StackUnpack(self.slot," + kind + ",(&value) as USize,n) != n { return .None }\n        .Some(value)\n    }\n")
     }

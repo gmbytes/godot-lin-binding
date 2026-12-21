@@ -8,6 +8,8 @@ import std.ffi
 struct LiveNode {
     id: I64 = 0
     instance: USize = 0
+    tag0: USize = 0
+    tag1: USize = 0
 }
 
 unsafe var liveNodes: Array[LiveNode,4096] = Array.Zero()
@@ -51,18 +53,100 @@ fun AttachNode(id: I64, tag: USize, slot: I64) -> USize {
     }
     let bind = F_object_get_instance_binding()
     if bind(obj,library,&callbacks) == id as USize {
-        liveNodes[slot] = LiveNode{id:id;instance:obj}
+        liveNodes[slot] = LiveNode{id:id;instance:obj;tag0:tag;tag1:0}
+    }
+    obj
+}
+
+@Cold
+fun CastAndCacheNode(obj: USize, tag: USize, slot: I64) -> USize {
+    let casted = AsClass(obj,tag)
+    if casted == obj && tag != 0 {
+        if liveNodes[slot].tag0 == 0 || liveNodes[slot].tag0 == tags[TYPE_NODE] {
+            liveNodes[slot].tag0 = tag
+        } else {
+            liveNodes[slot].tag1 = tag
+        }
+    }
+    casted
+}
+
+@Cold
+fun ResolveOrAttachObject(id: I64, slot: I64) -> USize {
+    let obj = Resolve(id)
+    if obj == 0 || liveNodes[slot].id != 0 { return obj }
+    if AsClass(obj,tags[TYPE_NODE]) != 0 {
+        var callbacks = InstanceCallbacks{
+            create_callback: ffi.CFunc.Of(BindInstance).Addr() as USize
+            free_callback: ffi.CFunc.Of(UnbindInstance).Addr() as USize
+        }
+        let bind = F_object_get_instance_binding()
+        if bind(obj,library,&callbacks) == id as USize {
+            liveNodes[slot] = LiveNode{id:id;instance:obj;tag0:tags[TYPE_NODE];tag1:0}
+        }
     }
     obj
 }
 
 @Inline
+fun NodeBaseReceiver(id: I64) -> USize {
+    if !registered || id == 0 { return 0 }
+    let slot = id & (liveNodes.Len()-1)
+    if liveNodes[slot].id != id { return AttachNode(id,tags[TYPE_NODE],slot) }
+    let obj = liveNodes[slot].instance
+    // ObjectDB detaches an instance before firing binding callbacks.
+    if InstanceId(obj) != id { return 0 }
+    obj
+}
+
+@Inline
 fun NodeReceiver(id: I64, tag: USize) -> USize {
-    if id == 0 { return 0 }
+    if !registered || id == 0 { return 0 }
     let slot = id & (liveNodes.Len()-1)
     if liveNodes[slot].id != id { return AttachNode(id,tag,slot) }
     let obj = liveNodes[slot].instance
     // ObjectDB detaches an instance before firing binding callbacks.
     if InstanceId(obj) != id { return 0 }
-    AsClass(obj,tag)
+    if tag == tags[TYPE_NODE] || tag == liveNodes[slot].tag0 || tag == liveNodes[slot].tag1 { return obj }
+    CastAndCacheNode(obj,tag,slot)
+}
+
+@Inline
+fun ResolveLiveObject(id: I64) -> USize {
+    if !registered || id == 0 { return 0 }
+    let slot = id & (liveNodes.Len()-1)
+    if liveNodes[slot].id == id {
+        let obj = liveNodes[slot].instance
+        if InstanceId(obj) == id { return obj }
+        return 0
+    }
+    ResolveOrAttachObject(id,slot)
+}
+
+@Cold
+fun ResolveLiveObjectAsSlow(id: I64, tag: USize, slot: I64) -> USize {
+    let obj = ResolveOrAttachObject(id,slot)
+    if obj == 0 { return 0 }
+    let casted = AsClass(obj,tag)
+    if casted == obj && liveNodes[slot].id == id {
+        if liveNodes[slot].tag0 == 0 || liveNodes[slot].tag0 == tags[TYPE_NODE] {
+            liveNodes[slot].tag0 = tag
+        } else {
+            liveNodes[slot].tag1 = tag
+        }
+    }
+    casted
+}
+
+@Inline
+fun ResolveLiveObjectAs(id: I64, tag: USize) -> USize {
+    if !registered || id == 0 || tag == 0 { return 0 }
+    let slot = id & (liveNodes.Len()-1)
+    if liveNodes[slot].id == id {
+        let obj = liveNodes[slot].instance
+        if InstanceId(obj) != id { return 0 }
+        if tag == tags[TYPE_NODE] || tag == tags[TYPE_OBJECT] || tag == liveNodes[slot].tag0 || tag == liveNodes[slot].tag1 { return obj }
+        return CastAndCacheNode(obj,tag,slot)
+    }
+    ResolveLiveObjectAsSlow(id,tag,slot)
 }
