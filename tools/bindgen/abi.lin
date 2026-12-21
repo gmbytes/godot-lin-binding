@@ -103,7 +103,7 @@ fun Functions() -> List[String] {
     [
         "get_godot_version2", "string_name_new_with_utf8_chars", "string_name_new_with_latin1_chars",
         "variant_get_ptr_destructor",
-        "classdb_get_method_bind", "object_method_bind_ptrcall", "classdb_construct_object3",
+        "classdb_get_method_bind", "object_method_bind_ptrcall", "object_method_bind_call", "classdb_construct_object3",
         "object_set_instance", "classdb_get_class_tag", "variant_get_ptr_builtin_method",
         "object_get_instance_binding", "object_free_instance_binding",
         "classdb_register_extension_class6", "classdb_register_extension_class_method",
@@ -169,7 +169,7 @@ fun Interface(c: ^json.JsonValue) -> String {
         let ret = Field(f.Get("return_value"), "type")
         let ty = if ret == "" { "Unit" } else { Param(types,ret) }
         let signature = "ffi.CFunc[(" + String.Join(params, ", ") + ") -> " + ty + "]"
-        out.Append("\nfun F_" + name + "() -> " + signature + " {\n    ptr_" + name + " as " + signature + "\n}\n")
+        out.Append("\n@Inline\nfun F_" + name + "() -> " + signature + " {\n    ptr_" + name + " as " + signature + "\n}\n")
     }
     out.Build()
 }

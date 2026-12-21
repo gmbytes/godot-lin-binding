@@ -10,6 +10,7 @@ unsafe var ptr_string_name_new_with_latin1_chars: USize = 0
 unsafe var ptr_variant_get_ptr_destructor: USize = 0
 unsafe var ptr_classdb_get_method_bind: USize = 0
 unsafe var ptr_object_method_bind_ptrcall: USize = 0
+unsafe var ptr_object_method_bind_call: USize = 0
 unsafe var ptr_classdb_construct_object3: USize = 0
 unsafe var ptr_object_set_instance: USize = 0
 unsafe var ptr_classdb_get_class_tag: USize = 0
@@ -47,6 +48,7 @@ fun ClearInterface() {
     ptr_variant_get_ptr_destructor = 0
     ptr_classdb_get_method_bind = 0
     ptr_object_method_bind_ptrcall = 0
+    ptr_object_method_bind_call = 0
     ptr_classdb_construct_object3 = 0
     ptr_object_set_instance = 0
     ptr_classdb_get_class_tag = 0
@@ -92,6 +94,8 @@ fun LoadInterface(proc: USize) -> Bool {
     if ptr_classdb_get_method_bind == 0 { ClearInterface(); return false }
     ptr_object_method_bind_ptrcall = get(ffi.CStr("object_method_bind_ptrcall"))
     if ptr_object_method_bind_ptrcall == 0 { ClearInterface(); return false }
+    ptr_object_method_bind_call = get(ffi.CStr("object_method_bind_call"))
+    if ptr_object_method_bind_call == 0 { ClearInterface(); return false }
     ptr_classdb_construct_object3 = get(ffi.CStr("classdb_construct_object3"))
     if ptr_classdb_construct_object3 == 0 { ClearInterface(); return false }
     ptr_object_set_instance = get(ffi.CStr("object_set_instance"))
@@ -153,142 +157,182 @@ fun LoadInterface(proc: USize) -> Bool {
     true
 }
 
+@Inline
 fun F_get_godot_version2() -> ffi.CFunc[(*EngineVersion) -> Unit] {
     ptr_get_godot_version2 as ffi.CFunc[(*EngineVersion) -> Unit]
 }
 
+@Inline
 fun F_string_name_new_with_utf8_chars() -> ffi.CFunc[(*USize, *ffi.CChar) -> Unit] {
     ptr_string_name_new_with_utf8_chars as ffi.CFunc[(*USize, *ffi.CChar) -> Unit]
 }
 
+@Inline
 fun F_string_name_new_with_latin1_chars() -> ffi.CFunc[(*USize, *ffi.CChar, U8) -> Unit] {
     ptr_string_name_new_with_latin1_chars as ffi.CFunc[(*USize, *ffi.CChar, U8) -> Unit]
 }
 
+@Inline
 fun F_variant_get_ptr_destructor() -> ffi.CFunc[(I32) -> USize] {
     ptr_variant_get_ptr_destructor as ffi.CFunc[(I32) -> USize]
 }
 
+@Inline
 fun F_classdb_get_method_bind() -> ffi.CFunc[(*USize, *USize, I64) -> USize] {
     ptr_classdb_get_method_bind as ffi.CFunc[(*USize, *USize, I64) -> USize]
 }
 
+@Inline
 fun F_object_method_bind_ptrcall() -> ffi.CFunc[(USize, USize, USize, USize) -> Unit] {
     ptr_object_method_bind_ptrcall as ffi.CFunc[(USize, USize, USize, USize) -> Unit]
 }
 
+@Inline
+fun F_object_method_bind_call() -> ffi.CFunc[(USize, USize, USize, I64, USize, *CallError) -> Unit] {
+    ptr_object_method_bind_call as ffi.CFunc[(USize, USize, USize, I64, USize, *CallError) -> Unit]
+}
+
+@Inline
 fun F_classdb_construct_object3() -> ffi.CFunc[(*USize) -> USize] {
     ptr_classdb_construct_object3 as ffi.CFunc[(*USize) -> USize]
 }
 
+@Inline
 fun F_object_set_instance() -> ffi.CFunc[(USize, *USize, USize) -> Unit] {
     ptr_object_set_instance as ffi.CFunc[(USize, *USize, USize) -> Unit]
 }
 
+@Inline
 fun F_classdb_get_class_tag() -> ffi.CFunc[(*USize) -> USize] {
     ptr_classdb_get_class_tag as ffi.CFunc[(*USize) -> USize]
 }
 
+@Inline
 fun F_variant_get_ptr_builtin_method() -> ffi.CFunc[(I32, *USize, I64) -> USize] {
     ptr_variant_get_ptr_builtin_method as ffi.CFunc[(I32, *USize, I64) -> USize]
 }
 
+@Inline
 fun F_object_get_instance_binding() -> ffi.CFunc[(USize, USize, *InstanceCallbacks) -> USize] {
     ptr_object_get_instance_binding as ffi.CFunc[(USize, USize, *InstanceCallbacks) -> USize]
 }
 
+@Inline
 fun F_object_free_instance_binding() -> ffi.CFunc[(USize, USize) -> Unit] {
     ptr_object_free_instance_binding as ffi.CFunc[(USize, USize) -> Unit]
 }
 
+@Inline
 fun F_classdb_register_extension_class6() -> ffi.CFunc[(USize, *USize, *USize, *ClassInfo) -> Unit] {
     ptr_classdb_register_extension_class6 as ffi.CFunc[(USize, *USize, *USize, *ClassInfo) -> Unit]
 }
 
+@Inline
 fun F_classdb_register_extension_class_method() -> ffi.CFunc[(USize, *USize, *MethodInfo) -> Unit] {
     ptr_classdb_register_extension_class_method as ffi.CFunc[(USize, *USize, *MethodInfo) -> Unit]
 }
 
+@Inline
 fun F_classdb_unregister_extension_class() -> ffi.CFunc[(USize, *USize) -> Unit] {
     ptr_classdb_unregister_extension_class as ffi.CFunc[(USize, *USize) -> Unit]
 }
 
+@Inline
 fun F_variant_get_type() -> ffi.CFunc[(USize) -> I32] {
     ptr_variant_get_type as ffi.CFunc[(USize) -> I32]
 }
 
+@Inline
 fun F_get_variant_to_type_constructor() -> ffi.CFunc[(I32) -> USize] {
     ptr_get_variant_to_type_constructor as ffi.CFunc[(I32) -> USize]
 }
 
+@Inline
 fun F_get_variant_from_type_constructor() -> ffi.CFunc[(I32) -> USize] {
     ptr_get_variant_from_type_constructor as ffi.CFunc[(I32) -> USize]
 }
 
+@Inline
 fun F_variant_get_ptr_constructor() -> ffi.CFunc[(I32, I32) -> USize] {
     ptr_variant_get_ptr_constructor as ffi.CFunc[(I32, I32) -> USize]
 }
 
+@Inline
 fun F_packed_int32_array_operator_index() -> ffi.CFunc[(USize, I64) -> *I32] {
     ptr_packed_int32_array_operator_index as ffi.CFunc[(USize, I64) -> *I32]
 }
 
+@Inline
 fun F_object_get_instance_id() -> ffi.CFunc[(USize) -> I64] {
     ptr_object_get_instance_id as ffi.CFunc[(USize) -> I64]
 }
 
+@Inline
 fun F_object_get_instance_from_id() -> ffi.CFunc[(I64) -> USize] {
     ptr_object_get_instance_from_id as ffi.CFunc[(I64) -> USize]
 }
 
+@Inline
 fun F_string_new_with_utf8_chars_and_len2() -> ffi.CFunc[(*USize, *ffi.CChar, I64) -> I64] {
     ptr_string_new_with_utf8_chars_and_len2 as ffi.CFunc[(*USize, *ffi.CChar, I64) -> I64]
 }
 
+@Inline
 fun F_object_cast_to() -> ffi.CFunc[(USize, USize) -> USize] {
     ptr_object_cast_to as ffi.CFunc[(USize, USize) -> USize]
 }
 
+@Inline
 fun F_variant_get_ptr_internal_getter() -> ffi.CFunc[(I32) -> USize] {
     ptr_variant_get_ptr_internal_getter as ffi.CFunc[(I32) -> USize]
 }
 
+@Inline
 fun F_packed_byte_array_operator_index_const() -> ffi.CFunc[(USize, I64) -> *U8] {
     ptr_packed_byte_array_operator_index_const as ffi.CFunc[(USize, I64) -> *U8]
 }
 
+@Inline
 fun F_string_to_utf8_chars() -> ffi.CFunc[(USize, *U8, I64) -> I64] {
     ptr_string_to_utf8_chars as ffi.CFunc[(USize, *U8, I64) -> I64]
 }
 
+@Inline
 fun F_object_destroy() -> ffi.CFunc[(USize) -> Unit] {
     ptr_object_destroy as ffi.CFunc[(USize) -> Unit]
 }
 
+@Inline
 fun F_global_get_singleton() -> ffi.CFunc[(*USize) -> USize] {
     ptr_global_get_singleton as ffi.CFunc[(*USize) -> USize]
 }
 
+@Inline
 fun F_ref_get_object() -> ffi.CFunc[(USize) -> USize] {
     ptr_ref_get_object as ffi.CFunc[(USize) -> USize]
 }
 
+@Inline
 fun F_ref_set_object() -> ffi.CFunc[(USize, USize) -> Unit] {
     ptr_ref_set_object as ffi.CFunc[(USize, USize) -> Unit]
 }
 
+@Inline
 fun F_variant_call() -> ffi.CFunc[(USize, *USize, USize, I64, USize, *CallError) -> Unit] {
     ptr_variant_call as ffi.CFunc[(USize, *USize, USize, I64, USize, *CallError) -> Unit]
 }
 
+@Inline
 fun F_variant_destroy() -> ffi.CFunc[(USize) -> Unit] {
     ptr_variant_destroy as ffi.CFunc[(USize) -> Unit]
 }
 
+@Inline
 fun F_variant_get_object_instance_id() -> ffi.CFunc[(USize) -> I64] {
     ptr_variant_get_object_instance_id as ffi.CFunc[(USize) -> I64]
 }
 
+@Inline
 fun F_callable_custom_create2() -> ffi.CFunc[(USize, *CallableInfo) -> Unit] {
     ptr_callable_custom_create2 as ffi.CFunc[(USize, *CallableInfo) -> Unit]
 }
