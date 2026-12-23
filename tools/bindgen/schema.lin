@@ -43,12 +43,12 @@ struct IndexedProperty {
 fun Pascal(name: String) -> String {
     var result = ""
     for part in name.Split("_") {
-        if part != "" { result += part.Slice(0,1).ToUpper() + part.Slice(1,part.Len()) }
+        if part != "" { result += part.Slice(0,1).ToAsciiUpper() + part.Slice(1,part.Len()) }
     }
     result
 }
 
-fun Parents(classes: ^json.JsonValue, name: String) -> List[String] {
+fun Parents(classes: json.JsonValue, name: String) -> List[String] {
     let result: List[String] = []
     let seen: Set[String] = Set.New()
     var cls = name
@@ -124,7 +124,7 @@ fun Default(arg: Argument) -> String {
 fun Signature(m: Method) -> String {
     let params: List[String] = []
     for a in m.args { params.Push(a.ty) }
-    String.Join(params,",") + "->" + m.result
+    String.Join(params.AsSlice(),",") + "->" + m.result
 }
 
 fun SpecialSignature(key: String) -> String {
@@ -156,29 +156,29 @@ fun SpecialSignature(key: String) -> String {
 
 // Only nonvirtual, fixed signatures have a ptrcall ABI. Both public surfaces
 // consume the same method name, hash, argument metadata and owner.
-fun FixedSignature(raw: ^json.JsonValue) -> Bool {
-    raw.Get("is_vararg").Stringify() == "false" && raw.Get("is_virtual").Stringify() == "false"
+fun FixedSignature(raw: json.JsonValue) -> Bool {
+    raw.GetBool("is_vararg") == .Some(false) && raw.GetBool("is_virtual") == .Some(false)
 }
 
-fun MethodInfoFor(owner: String, raw: ^json.JsonValue, index: I64) -> Method {
+fun MethodInfoFor(owner: String, raw: json.JsonValue, index: I64) -> Method {
     let name = Field(raw,"name")
     let key = owner + "." + name
     let args: List[Argument] = []
     var optional = false
-    for arg in Rows(raw.Get("arguments")) {
+    for arg in raw.GetArr("arguments") ?? [] {
         let init = Field(arg,"default_value")
         Require(!optional || init != "", "Non-trailing default: " + key)
         optional = init != ""
         args.Push(Argument{ name: Field(arg,"name"); ty: Field(arg,"type"); initial: init; required: Field(arg,"meta") == "required" })
     }
-    let ret = Field(raw.Get("return_value"),"type")
+    let ret = Field(raw.Get("return_value") ?? .Null,"type")
     let hash = Number(raw,"hash")
     Require(hash > 0 && hash <= 4294967295 && FixedSignature(raw), "Invalid method: " + key)
     Method{ owner:owner; name:name; args:args; result:if ret == "" { "void" } else { ret }; hash:hash; index:index
-        staticCall:raw.Get("is_static").Stringify() == "true" }
+        staticCall:raw.GetBool("is_static") == .Some(true) }
 }
 
-fun ParseMethod(owner: String, raw: ^json.JsonValue, index: I64, nodes: Set[String]) -> Method {
+fun ParseMethod(owner: String, raw: json.JsonValue, index: I64, nodes: Set[String]) -> Method {
     var m = MethodInfoFor(owner,raw,index)
     m.nodeResult = nodes.Has(m.result)
     let key = owner + "." + m.name
@@ -212,18 +212,18 @@ fun Words(text: String) -> List[String] {
 }
 
 // 公开、非索引且成对声明的属性可直接按名称选择。私有 setter 和继承的 getter 另外选取公开方法。
-fun Accessors(cls: ^json.JsonValue, property: String) -> List[String] {
-    let p = Named(cls.Get("properties"),property)
+fun Accessors(cls: json.JsonValue, property: String) -> List[String] {
+    let p = Named(cls.Get("properties") ?? .Null,property)
     let get = Field(p,"getter")
     let set = Field(p,"setter")
     let key = Field(cls,"name") + "." + property
     Require(get != "" && set != "" && !get.StartsWith("_") && !set.StartsWith("_") && Number(p,"index") < 0, "Cannot expose property: " + key)
-    let getter = Named(cls.Get("methods"),get)
-    let setter = Named(cls.Get("methods"),set)
-    let args = Rows(setter.Get("arguments"))
-    let ty = Field(getter.Get("return_value"),"type")
-    Require(Rows(getter.Get("arguments")).Len() == 0 && args.Len() == 1 && Field(args[0],"type") == ty &&
-        Field(p,"type") == Wire(ty) && Field(setter.Get("return_value"),"type") == "", "Incompatible property: " + key)
+    let getter = Named(cls.Get("methods") ?? .Null,get)
+    let setter = Named(cls.Get("methods") ?? .Null,set)
+    let args = setter.GetArr("arguments") ?? []
+    let ty = Field(getter.Get("return_value") ?? .Null,"type")
+    Require((getter.GetArr("arguments") ?? []).Len() == 0 && args.Len() == 1 && Field(args[0],"type") == ty &&
+        Field(p,"type") == Wire(ty) && Field(setter.Get("return_value") ?? .Null,"type") == "", "Incompatible property: " + key)
     [get,set]
 }
 
@@ -253,9 +253,9 @@ fun ValidateIndexed(model: List[Target], t: Target, p: IndexedProperty) {
     Require(false, "Incompatible indexed property: " + t.name + "." + p.name)
 }
 
-fun Model(api: ^json.JsonValue) -> List[Target] {
+fun Model(api: json.JsonValue) -> List[Target] {
     let result: List[Target] = []
-    let classes = api.Get("classes")
+    let classes = api.Get("classes") ?? .Null
     // Discover all selected Node descendants before processing return types.
     // A method may return a class declared later in the scene profile.
     let profile = Profile()
@@ -288,19 +288,19 @@ fun Model(api: ^json.JsonValue) -> List[Target] {
             Require(!seen.Has(key), "Duplicate method: " + key)
             seen.Add(key)
             index += 1
-            methods.Push(ParseMethod(name, Named(cls.Get("methods"),n),index,nodes))
+            methods.Push(ParseMethod(name, Named(cls.Get("methods") ?? .Null,n),index,nodes))
         }
         let indexed: List[IndexedProperty] = []
         for property in Words(spec.indexed) {
-            let p = Named(cls.Get("properties"),property)
+            let p = Named(cls.Get("properties") ?? .Null,property)
             indexed.Push(IndexedProperty{name:property;ty:Field(p,"type");index:Number(p,"index");
                 getter:Field(p,"getter");setter:Field(p,"setter")})
         }
         let signals: List[String] = []
         if spec.signals != "" {
             for n in spec.signals.Split(" ") {
-                let signal = Named(cls.Get("signals"),n)
-                let args = Rows(signal.Get("arguments"))
+                let signal = Named(cls.Get("signals") ?? .Null,n)
+                let args = signal.GetArr("arguments") ?? []
                 let expected = if n == "toggled" { "bool" } else if n.StartsWith("body_") { if name == "Area2D" { "Node2D" } else { "Node3D" } } else if n.StartsWith("area_") { name } else { "" }
                 let matches = if expected == "" { args.Len() == 0 } else { args.Len() == 1 && Field(args[0],"type") == expected }
                 Require(matches, "Signal needs an argument adapter: " + name + "." + n)
@@ -308,23 +308,23 @@ fun Model(api: ^json.JsonValue) -> List[Target] {
             }
         }
         result.Push(Target{ name:name; id:result.Len()+1; supers:supers; isNode:node;
-            canNew: (node || IsResource(name)) && cls.Get("is_instantiable").Stringify() == "true"; methods:methods; indexed:indexed; signals:signals })
+            canNew: (node || IsResource(name)) && cls.GetBool("is_instantiable") == .Some(true); methods:methods; indexed:indexed; signals:signals })
     }
     for t in result { for p in t.indexed { ValidateIndexed(result,t,p) } }
     result
 }
 
-fun Config(api: ^json.JsonValue, group: String) -> ^json.JsonValue {
-    for cfg in Rows(api.Get(group)) {
+fun Config(api: json.JsonValue, group: String) -> json.JsonValue {
+    for cfg in api.GetArr(group) ?? [] {
         if Field(cfg,"build_configuration") == "float_64" { return cfg }
     }
     Require(false,"Missing single-precision 64-bit layout: " + group)
     api
 }
 
-fun Values(api: ^json.JsonValue) -> String {
-    let sizes = Config(api,"builtin_class_sizes").Get("sizes")
-    let defs = Config(api,"builtin_class_member_offsets").Get("classes")
+fun Values(api: json.JsonValue) -> String {
+    let sizes = Config(api,"builtin_class_sizes").Get("sizes") ?? .Null
+    let defs = Config(api,"builtin_class_member_offsets").Get("classes") ?? .Null
     let out = StringBuilder.New()
     let tests = StringBuilder.New()
     out.Append(HEADER)
@@ -335,7 +335,7 @@ fun Values(api: ^json.JsonValue) -> String {
         let init: List[String] = []
         out.Append("\n@ReprC\npub struct " + name + " {\n")
         var cursor = 0
-        for member in Rows(Named(defs,name).Get("members")) {
+        for member in Rows(Named(defs,name).Get("members") ?? .Null) {
             let key = Field(member,"member")
             let meta = Field(member,"meta")
             let scalar = meta == "float" || meta == "int32"
@@ -350,8 +350,8 @@ fun Values(api: ^json.JsonValue) -> String {
             init.Push(key + ": " + key)
         }
         Require(size > 0 && cursor == size, "Bad math size: " + name)
-        out.Append("}\n\ndef " + name + " {\n    pub fun New(" + String.Join(params,", ") + ") -> " + name + " {\n")
-        out.Append("        " + name + "{ " + String.Join(init,"; ") + " }\n    }\n}\n")
+        out.Append("}\n\ndef " + name + " {\n    pub fun New(" + String.Join(params.AsSlice(),", ") + ") -> " + name + " {\n")
+        out.Append("        " + name + "{ " + String.Join(init.AsSlice(),"; ") + " }\n    }\n}\n")
     }
     out.Append("\npub fun CheckValueLayout() -> Bool {\n" + tests.Build() + "    true\n}\n")
     out.Build()

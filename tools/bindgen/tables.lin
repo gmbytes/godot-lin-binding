@@ -2,8 +2,8 @@
 import std.json
 import std.strings
 
-fun Id(name: String) -> String { "TYPE_" + name.ToUpper() }
-fun Op(m: Method) -> String { "OP_" + m.owner.ToUpper() + "_" + m.name.ToUpper() }
+fun Id(name: String) -> String { "TYPE_" + name.ToAsciiUpper() }
+fun Op(m: Method) -> String { "OP_" + m.owner.ToAsciiUpper() + "_" + m.name.ToAsciiUpper() }
 
 // Ordinary fixed signatures have one static call site per declaring class.
 // The native and bare hosts inline the operation number. The game Web host
@@ -60,21 +60,21 @@ fun Codes(model: List[Target]) -> String {
     out.Build()
 }
 
-fun Builtin(api: ^json.JsonValue, name: String, method: String, args: String, returns: String) -> String {
-    let cls = Named(api.Get("builtin_classes"),name)
-    let m = Named(cls.Get("methods"),method)
+fun Builtin(api: json.JsonValue, name: String, method: String, args: String, returns: String) -> String {
+    let cls = Named(api.Get("builtin_classes") ?? .Null,name)
+    let m = Named(cls.Get("methods") ?? .Null,method)
     let params: List[String] = []
-    for a in Rows(m.Get("arguments")) { params.Push(Field(a,"type")) }
+    for a in m.GetArr("arguments") ?? [] { params.Push(Field(a,"type")) }
     let hash = Number(m,"hash")
-    Require(hash > 0 && hash <= 4294967295 && m.Get("is_vararg").Stringify() == "false" &&
-        m.Get("is_static").Stringify() == "false" && String.Join(params,",") == args && Field(m,"return_type") == returns,
+    Require(hash > 0 && hash <= 4294967295 && m.GetBool("is_vararg") == .Some(false) &&
+        m.GetBool("is_static") == .Some(false) && String.Join(params.AsSlice(),",") == args && Field(m,"return_type") == returns,
         "Invalid builtin method: " + name + "." + method)
-    "const HASH_" + name.ToUpper() + "_" + method.ToUpper() + ": I64 = " + hash.ToString() + "\n"
+    "const HASH_" + name.ToAsciiUpper() + "_" + method.ToAsciiUpper() + ": I64 = " + hash.ToString() + "\n"
 }
 
-fun Tables(api: ^json.JsonValue, model: List[Target]) -> String {
+fun Tables(api: json.JsonValue, model: List[Target]) -> String {
     let out = StringBuilder.New()
-    out.Append(HEADER + NATIVE + "@file:Unsafe\nimport std.ffi\n\n")
+    out.Append(HEADER + NATIVE + "@file:Unsafe\nimport core.ffi\n\n")
     out.Append(Builtin(api,"PackedByteArray","size","","int"))
     out.Append(Builtin(api,"PackedInt32Array","resize","int","int"))
     out.Append(Builtin(api,"Array","size","","int"))
@@ -112,7 +112,7 @@ fun Tables(api: ^json.JsonValue, model: List[Target]) -> String {
 fun Quoted(items: List[String]) -> String {
     let result: List[String] = []
     for s in items { result.Push("\"" + s + "\"") }
-    "[" + String.Join(result,",") + "]"
+    "[" + String.Join(result.AsSlice(),",") + "]"
 }
 
 fun WebSchema(model: List[Target]) -> String {

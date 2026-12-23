@@ -2,7 +2,7 @@
 @file:NoGC
 // 主线程解析引擎函数和方法地址。公开的节点句柄只保留实例 ID。
 @file:Unsafe
-import std.ffi
+import core.ffi
 
 unsafe var library: USize = 0
 unsafe var className: USize = 0

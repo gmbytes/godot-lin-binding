@@ -21,7 +21,7 @@ fun Records() -> List[Record] {
     ]
 }
 
-fun Scalar(types: ^json.JsonValue, name: String) -> String {
+fun Scalar(types: json.JsonValue, name: String) -> String {
     if name.EndsWith("*") { return "USize" }
     match name {
         "uint8_t" => "U8"
@@ -42,16 +42,16 @@ fun Scalar(types: ^json.JsonValue, name: String) -> String {
 
 fun Align(n: I64, width: I64) -> I64 { (n + width - 1) & ~(width - 1) }
 
-fun Callback(types: ^json.JsonValue, name: String, params: String, ret: String) {
+fun Callback(types: json.JsonValue, name: String, params: String, ret: String) {
     let item = Named(types,name)
     let args: List[String] = []
-    for arg in Rows(item.Get("arguments")) { args.Push(Field(arg,"type")) }
-    Require(Field(item,"kind") == "function" && String.Join(args,",") == params && Field(item.Get("return_value"),"type") == ret,
+    for arg in item.GetArr("arguments") ?? [] { args.Push(Field(arg,"type")) }
+    Require(Field(item,"kind") == "function" && String.Join(args.AsSlice(),",") == params && Field(item.Get("return_value") ?? .Null,"type") == ret,
         "Callback signature changed: " + name)
 }
 
-fun Layout(c: ^json.JsonValue) -> String {
-    let types = c.Get("types")
+fun Layout(c: json.JsonValue) -> String {
+    let types = c.Get("types") ?? .Null
     let call = "const GDExtensionConstVariantPtr*,GDExtensionInt,GDExtensionVariantPtr,GDExtensionCallError*"
     Callback(types,"GDExtensionClassCreateInstance3","void*,GDExtensionBool","GDExtensionObjectPtr")
     Callback(types,"GDExtensionClassFreeInstance","void*,GDExtensionClassInstancePtr","")
@@ -78,7 +78,7 @@ fun Layout(c: ^json.JsonValue) -> String {
         out.Append("\n@ReprC\npub struct " + rec.name + " {\n")
         var pos = 0
         var align = 1
-        for member in Rows(info.Get("members")) {
+        for member in info.GetArr("members") ?? [] {
             var key = Field(member, "name")
             if key == "type" { key = "kind" }
             if key == "string" { key = "version_string" }
@@ -95,7 +95,7 @@ fun Layout(c: ^json.JsonValue) -> String {
         out.Append("}\n")
     }
     Require(checks.Len() == 72, "Unexpected field count")
-    out.Append("\npub fun CheckLayout() -> Bool {\n" + String.Join(sizes, "\n") + "\n" + String.Join(checks, "\n") + "\n    true\n}\n")
+    out.Append("\npub fun CheckLayout() -> Bool {\n" + String.Join(sizes.AsSlice(), "\n") + "\n" + String.Join(checks.AsSlice(), "\n") + "\n    true\n}\n")
     out.Build()
 }
 
@@ -117,7 +117,7 @@ fun Functions() -> List[String] {
 }
 
 // 句柄保持不透明。实例 ID 用与游戏层一致的 64 位位模式传递。
-fun Param(types: ^json.JsonValue, name: String) -> String {
+fun Param(types: json.JsonValue, name: String) -> String {
     match name {
         "const char*" => "*ffi.CChar"
         "char*" => "*U8"
@@ -143,11 +143,11 @@ fun Param(types: ^json.JsonValue, name: String) -> String {
     }
 }
 
-fun Interface(c: ^json.JsonValue) -> String {
+fun Interface(c: json.JsonValue) -> String {
     let names = Functions()
-    let types = c.Get("types")
+    let types = c.Get("types") ?? .Null
     let out = StringBuilder.New()
-    out.Append(HEADER + NATIVE + "@file:Unsafe\nimport std.ffi\n\n")
+    out.Append(HEADER + NATIVE + "@file:Unsafe\nimport core.ffi\n\n")
     for name in names {
         out.Append("unsafe var ptr_" + name + ": USize = 0\n")
     }
@@ -161,14 +161,14 @@ fun Interface(c: ^json.JsonValue) -> String {
     }
     out.Append("    true\n}\n")
     for name in names {
-        let f = Named(c.Get("interface"),name)
+        let f = Named(c.Get("interface") ?? .Null,name)
         let params: List[String] = []
-        for arg in Rows(f.Get("arguments")) {
+        for arg in f.GetArr("arguments") ?? [] {
             params.Push(Param(types, Field(arg,"type")))
         }
-        let ret = Field(f.Get("return_value"), "type")
+        let ret = Field(f.Get("return_value") ?? .Null, "type")
         let ty = if ret == "" { "Unit" } else { Param(types,ret) }
-        let signature = "ffi.CFunc[(" + String.Join(params, ", ") + ") -> " + ty + "]"
+        let signature = "ffi.CFunc[(" + String.Join(params.AsSlice(), ", ") + ") -> " + ty + "]"
         out.Append("\n@Inline\nfun F_" + name + "() -> " + signature + " {\n    ptr_" + name + " as " + signature + "\n}\n")
     }
     out.Build()

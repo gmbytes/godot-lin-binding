@@ -1,6 +1,6 @@
 # godot-lin-binding
 
-`0.2.0-preview` 用 Lin 0.19.0 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
+`0.2.0-preview` 用 Lin 0.20.2 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
 
 原生资源表用固定的空闲栈管理 128 个引用槽。每个槽独立递增代次，释放时先让旧句柄失效，等 Godot 引用释放后再回收槽位。容量测试覆盖满载拒绝、逐槽复用和重复释放。
 
@@ -19,7 +19,7 @@ godot = { path = "./plugins/godot-lin-binding" }
 @file:NoGC
 @file:Unsafe
 import godot
-import std.ffi
+import core.ffi
 
 fun MoveShip(root: godot.Node) -> Bool {
     let ship = root.GetNode2DUtf8(ffi.CStr("../Ship") as *U8, 7)
@@ -55,7 +55,7 @@ fun BindButton(root: godot.Node) -> Bool {
 - 动态方法和可变参数由 `V.Call` 走 Variant。签名明确的 `Variant` 参数可以直接按类型传递。主工程的 `V.AsArray()`、`V.AsDictionary()` 提供借用视图，不延长宿主值的寿命。
 - 主工程声明 `api_classes` 含 `Line2D` 后，可用 `road.SetPoints(points.AsSlice()[0..count])` 同步提交整段局部坐标。生成的实例方法复用 `Line2DApi.SetPoints`。最多 1024 个点时使用栈上缓冲，更大的切片使用显式申请和释放的非托管内存，单次上限 16 MiB。临时槽由方法内部释放。
 
-原生宿主通过 [lifecycle.lin](src/lifecycle.lin) 提供父节点类型、注册、清理和扩展信号名称四个函数。独立构建使用 `Node` 和基础信号表。主工程在临时编译目录选用自己的 `lifecycle.lin`，以 `Node2D` 接入通知、输入和按需信号，直接复用子模块的注册和连接代码。
+原生宿主通过 [lifecycle.lin](src/lifecycle.lin) 提供父节点类型、注册、清理、扩展信号名称和信号参数转发钩子。独立构建使用 `Node` 和基础信号表。主工程在临时编译目录选用自己的 `lifecycle.lin`，以 `Node2D` 接入通知、输入和按需信号，直接复用子模块的注册和连接代码。
 
 ## 生成代码的无 GC 保证
 
@@ -94,20 +94,20 @@ fun Sync(actor: Actor, button: godot.Button, x: I32, y: I32, frame: I64, health:
 }
 ```
 
-当前配置选取 93 个类、1,102 个 MethodBind 签名、400 组属性和 50 个信号。继承转发、默认参数和索引属性会产生多个 Lin 入口，不能将入口数量当作 Godot 方法数。通用场景配置见 [profile.lin](tools/bindgen/profile.lin)。[3D 配置](tools/bindgen/spatial.lin)列出 56 个场景与资源类，包括相机、灯光、环境、网格、材质、物理体、投射查询、骨骼、路径、导航、粒子和空间音频。照明和贴图等索引属性按 Godot 元数据生成具名入口，例如 `sun.SetLightEnergy(1.25)`、`light.SetOmniRange(6.5)` 和 `material.SetAlbedoTexture(texture)`。
+当前配置选取 115 个类、1,138 个 MethodBind 签名、411 组属性和 50 个信号。继承转发、默认参数和索引属性会产生多个 Lin 入口，不能将入口数量当作 Godot 方法数。通用场景配置见 [profile.lin](tools/bindgen/profile.lin)。[3D 配置](tools/bindgen/spatial.lin)列出 56 个场景与资源类，包括相机、灯光、环境、网格、材质、物理体、投射查询、骨骼、路径、导航、粒子和空间音频。照明和贴图等索引属性按 Godot 元数据生成具名入口，例如 `sun.SetLightEnergy(1.25)`、`light.SetOmniRange(6.5)` 和 `material.SetAlbedoTexture(texture)`。
 
 - **值与错误**　在 Godot 主线程调用。数值和结构体读回使用可选值，`.None` 表示失败。`false`、`0`、空文本可以是有效结果。找不到节点或类型不匹配时返回零句柄。`AsNode()` 用于向上转换，`Node.AsNode2D()` 会检查实际类型。
 - **UTF-8**　`*Utf8` 接口的长度单位是字节。调用者保证缓冲区在同步调用期间有效。`GetTextUtf8` 返回所需字节数，空间不足不写入，不补结尾零，失败返回 `-1`。`BorrowBytes` 借用 Godot Variant，跨调用的数据应由宿主复制。`ReturnWords` 写入由 Godot 管理的数组。
 - **场景树**　`New()` 或 `PackedScene.Instantiate()` 创建未挂载节点。`AddChild` 后由树管理。已挂载的节点可用 `QueueFree` 延迟释放，或先 `RemoveChild` 再 `FreeDetached`。同步释放仅允许无父节点、未入树、未排队删除的节点。不要持久化句柄。
 - **资源**　`ResourceLoader.LoadBoxMeshUtf8` 等加载方法、`BoxMesh.New()` 等构造方法以及 `GetMesh()`、`GetShape()`、`GetActiveMaterial(0)` 等返回资源的方法，每次成功调用都持有一份引用，用完调用一次 `Release()`。复制或 `AsBoxMesh()` 等类型转换共享原引用。保留原句柄，以便转换失败时仍能释放。给节点设置资源后可以释放自己的引用。原生每个扩展、主工程 Web 每个宿主最多同时持有 128 份场景资源引用。参见 [3D 资源与容量用例](tests/probe/src/spatial.lin)。
 - **投射查询**　`RayCast3D.GetCollider()` 和 `ShapeCast3D.GetCollider(index)` 会校验碰撞对象。无命中或命中非节点时返回空节点。需要完整 Object、RID 或空间查询结果时在主工程使用按需生成的 API。
-- **信号**　`Connect`、`IsConnected`、`Disconnect` 使用相同的源、信号、接收者与正整数命令号。接收者必须是 `LinHost`。`Callable.Call()` 可直接触发。回调为 `dispatch(command, payload, 0)`，无参数时 payload 为 0，布尔值为 0 或 1，节点参数为当前会话的节点句柄。每个原生扩展或 Web 宿主最多 256 个同时连接。重开和释放宿主时应清理连接。
+- **信号**　`Connect`、`IsConnected`、`Disconnect` 使用相同的源、信号、接收者与正整数命令号。接收者必须是 `LinHost`。`Callable.Call()` 可直接触发。回调为 `dispatch(command, payload, 0)`，无参数时 payload 为 0，布尔值为 0 或 1，节点参数为当前会话的节点句柄。Godot-Lin 宿主的按需信号还可传递一个整数、浮点数、字符串或 StringName。此时 payload 是仅在同步回调期间有效的 Variant 栈槽位，由宿主在返回前释放。每个原生扩展或 Web 宿主最多 256 个同时连接。重开和释放宿主时应清理连接。
 - **原生**　通过 [Start、Register 和 Stop](src/native.lin) 初始化扩展，提供实例和回调。[节点记录](src/instances.lin)只在主线程使用。首次调用按完整实例 ID 查找并注册引擎释放回调，后续调用核对 ID 和类标签。4096 个槽位发生冲突时走 ObjectDB 查询。释放时清空对应记录，扩展卸载前解绑。游戏代码只持有 ID。见[最小扩展入口](tests/probe/src/native.lin)与[加载配置](tests/project/probe.gdextension)。
 - **独立裸 WASM**　[bridge.js](web/bridge.js) 的 `install(callback, JSON.stringify(schema))` 可从完整清单读取资源类型。宿主需要保存资源引用并返回正整数句柄。[精简示例](web/scene.gd)仅传方法表，支持原有的四种资源，不包含完整 3D 资源管理。主工程通过 LinHost 接入，无需该脚本。`CheckProtocol()` 在启动时核对版本。`gd_move`、`gd_label` 和 `gd_flag` 返回入队状态，宿主按序执行批次。同步读回前会刷新之前的写入。
 
 ## 生成与验证
 
-安装 just 和 Lin 0.19.0。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。Just 直接调用 Lin 和 Godot。自动化测试使用 Node.js 24 内置模块，`just smoke` 在 `bin/` 内新建临时工程，核对运行日志后清理。
+安装 just 和 Lin 0.20.2。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。Just 直接调用 Lin 和 Godot。自动化测试使用 Node.js 24 内置模块，`just smoke` 在 `bin/` 内新建临时工程，核对运行日志后清理。
 
 | 命令 | 用途 |
 |---|---|

@@ -1,5 +1,5 @@
 [package]
-lin = "=0.19.4"
+lin = "=0.20.2"
 name = "probe"
 version = "0.1.0"
 entry = "src"

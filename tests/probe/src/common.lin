@@ -1,6 +1,6 @@
 @file:NoGC
 import godot
-import std.ffi
+import core.ffi
 
 unsafe var label = godot.Label{ id: 0 }
 unsafe var ship = godot.Node2D{ id: 0 }

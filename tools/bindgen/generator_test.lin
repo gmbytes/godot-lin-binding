@@ -1,5 +1,4 @@
 @file:When(BuildTarget.IS_TEST)
-import std.json
 import std.testing
 
 @Test
@@ -12,7 +11,7 @@ fun TestAlignment(t: ^testing.Test) {
 
 @Test
 fun TestAbiTypes(t: ^testing.Test) {
-    let types = json.JsonValue.Parse("[{\"name\":\"GDExtensionBool\",\"kind\":\"alias\",\"type\":\"uint8_t\"},{\"name\":\"Type\",\"kind\":\"enum\"}]")
+    let types = ParseJson("[{\"name\":\"GDExtensionBool\",\"kind\":\"alias\",\"type\":\"uint8_t\"},{\"name\":\"Type\",\"kind\":\"enum\"}]","test fixture")
     t.Equal(Scalar(types,"GDExtensionBool"), "U8")
     t.Equal(Scalar(types,"Type"), "I32")
     t.Equal(Param(types,"const uint8_t*"), "*U8")
@@ -39,16 +38,16 @@ fun TestUniqueSymbols(t: ^testing.Test) {
 
 @Test
 fun TestInheritance(t: ^testing.Test) {
-    let classes = json.JsonValue.Parse("[{\"name\":\"Child\",\"inherits\":\"Parent\"},{\"name\":\"Parent\",\"inherits\":\"Node\"},{\"name\":\"Node\"}]")
-    t.Equal(String.Join(Parents(classes,"Child"),","),"Child,Parent,Node")
+    let classes = ParseJson("[{\"name\":\"Child\",\"inherits\":\"Parent\"},{\"name\":\"Parent\",\"inherits\":\"Node\"},{\"name\":\"Node\"}]","test fixture")
+    t.Equal(String.Join(Parents(classes,"Child").AsSlice(),","),"Child,Parent,Node")
     t.Equal(Pascal("set_global_position"),"SetGlobalPosition")
     t.Equal(Pascal("set_fov"),"SetFov")
 }
 
 @Test
 fun TestAccessors(t: ^testing.Test) {
-    let cls = json.JsonValue.Parse("{\"name\":\"Demo\",\"properties\":[{\"name\":\"active\",\"type\":\"bool\",\"getter\":\"is_active\",\"setter\":\"set_active\"}],\"methods\":[{\"name\":\"is_active\",\"return_value\":{\"type\":\"bool\"}},{\"name\":\"set_active\",\"arguments\":[{\"name\":\"active\",\"type\":\"bool\"}]}]}")
-    t.Equal(String.Join(Accessors(cls,"active"),","),"is_active,set_active")
+    let cls = ParseJson("{\"name\":\"Demo\",\"properties\":[{\"name\":\"active\",\"type\":\"bool\",\"getter\":\"is_active\",\"setter\":\"set_active\"}],\"methods\":[{\"name\":\"is_active\",\"return_value\":{\"type\":\"bool\"}},{\"name\":\"set_active\",\"arguments\":[{\"name\":\"active\",\"type\":\"bool\"}]}]}","test fixture")
+    t.Equal(String.Join(Accessors(cls,"active").AsSlice(),","),"is_active,set_active")
     t.Equal(Wire("enum::Key"),"int")
 }
 
@@ -70,7 +69,7 @@ fun TestSameNameDifferentOwner(t: ^testing.Test) {
 fun TestSceneNodeResults(t: ^testing.Test) {
     let nodes: Set[String] = Set.New()
     nodes.Add("Window")
-    let raw = json.JsonValue.Parse("{\"name\":\"get_window\",\"hash\":123,\"is_virtual\":false,\"is_vararg\":false,\"return_value\":{\"type\":\"Window\"}}")
+    let raw = ParseJson("{\"name\":\"get_window\",\"hash\":123,\"is_virtual\":false,\"is_vararg\":false,\"return_value\":{\"type\":\"Window\"}}","test fixture")
     let m = ParseMethod("Node",raw,1,nodes)
     let code = Wrapper(m,"Node",false)
     t.Assert(code.Contains("GetWindow(self) -> Window"),"Keep the selected subclass on the public API")
@@ -80,7 +79,7 @@ fun TestSceneNodeResults(t: ^testing.Test) {
 
 @Test
 fun TestSpatialRoutes(t: ^testing.Test) {
-    let scene = json.JsonValue.Parse("{\"types\":[null,[\"Node\",\"node\"],[\"MeshInstance3D\",\"new\"],[\"Material\",\"resource\"]],\"signals\":[null,[\"Area3D\",\"body_entered\"]],\"methods\":[null,[\"MeshInstance3D\",\"get_active_material\",[\"int\"],\"Material\"],[\"Node\",\"get_parent\",[],\"Node\"]]}")
+    let scene = ParseJson("{\"types\":[null,[\"Node\",\"node\"],[\"MeshInstance3D\",\"new\"],[\"Material\",\"resource\"]],\"signals\":[null,[\"Area3D\",\"body_entered\"]],\"methods\":[null,[\"MeshInstance3D\",\"get_active_material\",[\"int\"],\"Material\"],[\"Node\",\"get_parent\",[],\"Node\"]]}","test fixture")
     let full = WebRoutes(scene)
     t.Assert(full.Contains("get_active_material") && full.Contains("-TYPE_MATERIAL") && full.Contains("body_entered"),"retain resource results")
     t.Assert(full.Contains("if op == 1") && full.Contains("fun RouteNodeGetParent(") &&
@@ -91,7 +90,7 @@ fun TestSpatialRoutes(t: ^testing.Test) {
 fun TestSpatialSignatures(t: ^testing.Test) {
     let n: Set[String] = Set.New()
     n.Add("CollisionObject3D")
-    let raw = json.JsonValue.Parse("{\"name\":\"add_exception\",\"hash\":123,\"is_virtual\":false,\"is_vararg\":false,\"arguments\":[{\"name\":\"node\",\"type\":\"CollisionObject3D\",\"meta\":\"required\"}]}")
+    let raw = ParseJson("{\"name\":\"add_exception\",\"hash\":123,\"is_virtual\":false,\"is_vararg\":false,\"arguments\":[{\"name\":\"node\",\"type\":\"CollisionObject3D\",\"meta\":\"required\"}]}","test fixture")
     let add = Wrapper(ParseMethod("RayCast3D",raw,1,n),"RayCast3D",false)
     t.Assert(add.Contains("pNode: CollisionObject3D") && add.Contains("!pNode.IsValid()") && add.Contains("NodeArgument(pNode.id)"),"checked collision argument")
     let read = Method{owner:"Skeleton3D";name:"get_bone_name";args:[Argument{name:"bone_idx";ty:"int";initial:""}];result:"String";hash:1;index:1}
@@ -121,12 +120,12 @@ fun TestApiMapping(t: ^testing.Test) {
     t.Equal(ApiType("bitfield::KeyModifierMask",false),"I64")
     t.Equal(ApiType("Vector3",false),"Vector3")
     t.Equal(ApiType("Array",false),"V")
-    t.Assert(CanConnect(json.JsonValue.Parse("{}")),"no arguments")
-    for ty in ["bool","Node"] {
-        t.Assert(CanConnect(json.JsonValue.Parse("{\"arguments\":[{\"type\":" + Quote(ty) + "}]}")),ty)
+    t.Assert(CanConnect(ParseJson("{}","test fixture")),"no arguments")
+    for ty in ["bool","Node","int","float","String","StringName"] {
+        t.Assert(CanConnect(ParseJson("{\"arguments\":[{\"type\":" + Quote(ty) + "}]}","test fixture")),ty)
     }
-    t.Assert(!CanConnect(json.JsonValue.Parse("{\"arguments\":[{\"type\":\"String\"}]}")),"text needs a different bridge")
-    t.Assert(!CanConnect(json.JsonValue.Parse("{\"arguments\":[{\"type\":\"Node\"},{\"type\":\"bool\"}]}")),"never discard arguments")
+    t.Assert(!CanConnect(ParseJson("{\"arguments\":[{\"type\":\"Dictionary\"}]}","test fixture")),"collections have no signal bridge")
+    t.Assert(!CanConnect(ParseJson("{\"arguments\":[{\"type\":\"Node\"},{\"type\":\"bool\"}]}","test fixture")),"never discard arguments")
 }
 
 @Test
@@ -157,8 +156,8 @@ fun TestHostedPtrcallRoutes(t: ^testing.Test) {
     let ptr = Argument{name:"ptr";ty:"const void*";initial:""}
     let opaque = Method{owner:"Node";name:"opaque";args:[ptr];result:"void";hash:789;index:3}
     t.Assert(!DirectMethod(model,opaque) && ApiMethod(model,opaque,false,false).Contains("receiver.Call("),"no guessed pointer ABI")
-    t.Assert(!FixedSignature(json.JsonValue.Parse("{\"is_virtual\":false,\"is_vararg\":true}")),"varargs use dynamic V.Call")
-    t.Assert(!FixedSignature(json.JsonValue.Parse("{\"is_virtual\":true,\"is_vararg\":false}")),"virtuals are not native MethodBinds")
+    t.Assert(!FixedSignature(ParseJson("{\"is_virtual\":false,\"is_vararg\":true}","test fixture")),"varargs use dynamic V.Call")
+    t.Assert(!FixedSignature(ParseJson("{\"is_virtual\":true,\"is_vararg\":false}","test fixture")),"virtuals are not native MethodBinds")
     t.Equal(BuiltinKind("typedarray::Node"),28)
     t.Equal(BuiltinKind("typeddictionary::String;int"),27)
     t.Equal(BuiltinKind("PackedVector4Array"),38)

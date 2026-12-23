@@ -34,6 +34,45 @@ def Button {
     }
 }
 
+def LineEdit {
+    pub fun SetText(self, text: String) -> Bool {
+        fixed (text) { return self.SetTextUtf8(text.AsPtr(),text.Len()) }
+    }
+    pub fun SetPlaceholder(self, text: String) -> Bool {
+        fixed (text) { return self.SetPlaceholderUtf8(text.AsPtr(),text.Len()) }
+    }
+}
+
+def TextEdit {
+    pub fun SetText(self, text: String) -> Bool {
+        fixed (text) { return self.SetTextUtf8(text.AsPtr(),text.Len()) }
+    }
+}
+
+def RichTextLabel {
+    pub fun SetText(self, text: String) -> Bool {
+        fixed (text) { return self.SetTextUtf8(text.AsPtr(),text.Len()) }
+    }
+    pub fun AppendText(self, text: String) -> Bool {
+        fixed (text) { return self.AppendTextUtf8(text.AsPtr(),text.Len()) }
+    }
+}
+
+def CheckBox {
+    pub fun SetText(self, text: String) -> Bool { self.AsButton().SetText(text) }
+}
+
+def CheckButton {
+    pub fun SetText(self, text: String) -> Bool { self.AsButton().SetText(text) }
+}
+
+def OptionButton {
+    pub fun SetText(self, text: String) -> Bool { self.AsButton().SetText(text) }
+    pub fun AddItem(self, text: String) -> Bool {
+        fixed (text) { return self.AddItemUtf8(text.AsPtr(),text.Len()) }
+    }
+}
+
 def AnimationPlayer {
     pub fun Play(self, name: String) -> Bool {
         fixed (name) { return self.PlayUtf8(name.AsPtr(),name.Len()) }

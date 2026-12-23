@@ -3,7 +3,7 @@
 @file:When(BuildTarget.ARCH != .Wasm32)
 @file:NoGC
 @file:Unsafe
-import std.ffi
+import core.ffi
 
 struct Listener {
     ticket: USize = 0
@@ -79,6 +79,9 @@ fun Notify(ticket: USize, args: *USize, n: I64, result: USize, err: *CallError) 
             let id = F_variant_get_object_instance_id()
             payload = id(args[0])
             if !ValidNode(payload, TYPE_NODE) { return }
+        } else if entry.kind >= 1000 && (kind == 2 || kind == 3 || kind == 4 || kind == 21) {
+            ForwardSignalArgument(entry.receiver,entry.command,args[0],kind)
+            return
         } else { return }
     }
     _ = SendCommand(entry.receiver,entry.command,payload)

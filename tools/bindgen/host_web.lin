@@ -2,10 +2,10 @@
 import std.json
 import std.strings
 
-pub fun WebRoutes(api: ^json.JsonValue) -> String {
+pub fun WebRoutes(api: json.JsonValue) -> String {
     let out = StringBuilder.New()
     out.Append("@file:NoGC\n@file:Unsafe\n@file:When(BuildTarget.ARCH == .Wasm32)\n")
-    let types = Rows(api.Get("types"))
+    let types = api.GetArr("types") ?? []
     out.Append("fun WebClass(i: I32) -> String {\n")
     for i in 1..types.Len() {
         out.Append("    if i == "+i.ToString()+" { return "+Quote(Text(Rows(types[i])[0]))+" }\n")
@@ -18,7 +18,7 @@ pub fun WebRoutes(api: ^json.JsonValue) -> String {
         }
     }
     out.Append("    0\n}\nfun WebSignal(i: I32, source: V) -> V {\n")
-    let signals = Rows(api.Get("signals"))
+    let signals = api.GetArr("signals") ?? []
     for i in 1..signals.Len() {
         let row = Rows(signals[i])
         out.Append("    if i == "+i.ToString()+" && WebInstance(source,"+Quote(Text(row[0]))+") { return Key("+Quote(Text(row[1]))+") }\n")
@@ -28,7 +28,7 @@ pub fun WebRoutes(api: ^json.JsonValue) -> String {
     // All other signatures compile to separate functions, so a 2D game does
     // not ship every 3D call just because it uses a label or a sprite.
     let retained = StringBuilder.New()
-    let methods = Rows(api.Get("methods"))
+    let methods = api.GetArr("methods") ?? []
     for i in 1..methods.Len() {
         let row = Rows(methods[i])
         if row.Len() == 0 { continue }
@@ -105,7 +105,7 @@ fun WebBody(model: ApiModel, m: Method, singleton: Bool, failure: String) -> Str
     let n = args.Len().ToString()
     var ptr = "0"
     if args.Len() != 0 {
-        out.Append(pad + "var args: Array[WebArg," + n + "] = [" + String.Join(args,", ") + "]\n")
+        out.Append(pad + "var args: Array[WebArg," + n + "] = [" + String.Join(args.AsSlice(),", ") + "]\n")
         ptr = "args.AsPtr() as USize"
     }
     let kind = if m.result == "void" { "-1" } else { ApiKind(model,m.result).ToString() }

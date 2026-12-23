@@ -2135,3 +2135,67 @@ fun RouteNavigationObstacle3DSetAvoidanceLayers(id: I64, args: USize, result: US
 fun RouteNavigationObstacle3DGetUse3dAvoidance(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_NAVIGATIONOBSTACLE3D_GET_USE_3D_AVOIDANCE, TYPE_NAVIGATIONOBSTACLE3D, args, result) }
 @Inline
 fun RouteNavigationObstacle3DSetUse3dAvoidance(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_NAVIGATIONOBSTACLE3D_SET_USE_3D_AVOIDANCE, TYPE_NAVIGATIONOBSTACLE3D, args, result) }
+@Inline
+fun RouteScrollContainerGetVScroll(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_SCROLLCONTAINER_GET_V_SCROLL, TYPE_SCROLLCONTAINER, args, result) }
+@Inline
+fun RouteScrollContainerSetVScroll(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_SCROLLCONTAINER_SET_V_SCROLL, TYPE_SCROLLCONTAINER, args, result) }
+@Inline
+fun RouteScrollContainerGetHScroll(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_SCROLLCONTAINER_GET_H_SCROLL, TYPE_SCROLLCONTAINER, args, result) }
+@Inline
+fun RouteScrollContainerSetHScroll(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_SCROLLCONTAINER_SET_H_SCROLL, TYPE_SCROLLCONTAINER, args, result) }
+@Inline
+fun RouteRichTextLabelAppendText(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_RICHTEXTLABEL_APPEND_TEXT, TYPE_RICHTEXTLABEL, args, result) }
+@Inline
+fun RouteRichTextLabelClear(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_RICHTEXTLABEL_CLEAR, TYPE_RICHTEXTLABEL, args, result) }
+@Inline
+fun RouteRichTextLabelSetText(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_RICHTEXTLABEL_SET_TEXT, TYPE_RICHTEXTLABEL, args, result) }
+@Inline
+fun RouteRichTextLabelIsUsingBbcode(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_RICHTEXTLABEL_IS_USING_BBCODE, TYPE_RICHTEXTLABEL, args, result) }
+@Inline
+fun RouteRichTextLabelSetUseBbcode(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_RICHTEXTLABEL_SET_USE_BBCODE, TYPE_RICHTEXTLABEL, args, result) }
+@Inline
+fun RouteLineEditClear(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_LINEEDIT_CLEAR, TYPE_LINEEDIT, args, result) }
+@Inline
+fun RouteLineEditSetText(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_LINEEDIT_SET_TEXT, TYPE_LINEEDIT, args, result) }
+@Inline
+fun RouteLineEditSetPlaceholder(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_LINEEDIT_SET_PLACEHOLDER, TYPE_LINEEDIT, args, result) }
+@Inline
+fun RouteLineEditIsEditable(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_LINEEDIT_IS_EDITABLE, TYPE_LINEEDIT, args, result) }
+@Inline
+fun RouteLineEditSetEditable(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_LINEEDIT_SET_EDITABLE, TYPE_LINEEDIT, args, result) }
+@Inline
+fun RouteLineEditGetMaxLength(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_LINEEDIT_GET_MAX_LENGTH, TYPE_LINEEDIT, args, result) }
+@Inline
+fun RouteLineEditSetMaxLength(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_LINEEDIT_SET_MAX_LENGTH, TYPE_LINEEDIT, args, result) }
+@Inline
+fun RouteTextEditClear(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_TEXTEDIT_CLEAR, TYPE_TEXTEDIT, args, result) }
+@Inline
+fun RouteTextEditSetText(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_TEXTEDIT_SET_TEXT, TYPE_TEXTEDIT, args, result) }
+@Inline
+fun RouteTextEditIsEditable(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_TEXTEDIT_IS_EDITABLE, TYPE_TEXTEDIT, args, result) }
+@Inline
+fun RouteTextEditSetEditable(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_TEXTEDIT_SET_EDITABLE, TYPE_TEXTEDIT, args, result) }
+@Inline
+fun RouteTextureButtonGetIgnoreTextureSize(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_TEXTUREBUTTON_GET_IGNORE_TEXTURE_SIZE, TYPE_TEXTUREBUTTON, args, result) }
+@Inline
+fun RouteTextureButtonSetIgnoreTextureSize(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_TEXTUREBUTTON_SET_IGNORE_TEXTURE_SIZE, TYPE_TEXTUREBUTTON, args, result) }
+@Inline
+fun RouteTextureButtonGetStretchMode(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_TEXTUREBUTTON_GET_STRETCH_MODE, TYPE_TEXTUREBUTTON, args, result) }
+@Inline
+fun RouteTextureButtonSetStretchMode(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_TEXTUREBUTTON_SET_STRETCH_MODE, TYPE_TEXTUREBUTTON, args, result) }
+@Inline
+fun RouteOptionButtonSelect(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_OPTIONBUTTON_SELECT, TYPE_OPTIONBUTTON, args, result) }
+@Inline
+fun RouteOptionButtonGetSelected(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_OPTIONBUTTON_GET_SELECTED, TYPE_OPTIONBUTTON, args, result) }
+@Inline
+fun RouteOptionButtonGetSelectedId(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_OPTIONBUTTON_GET_SELECTED_ID, TYPE_OPTIONBUTTON, args, result) }
+@Inline
+fun RouteOptionButtonGetItemCount(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_OPTIONBUTTON_GET_ITEM_COUNT, TYPE_OPTIONBUTTON, args, result) }
+@Inline
+fun RouteOptionButtonAddItem(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_OPTIONBUTTON_ADD_ITEM, TYPE_OPTIONBUTTON, args, result) }
+@Inline
+fun RouteOptionButtonClear(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_OPTIONBUTTON_CLEAR, TYPE_OPTIONBUTTON, args, result) }
+@Inline
+fun RouteTextureProgressBarGetFillMode(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_TEXTUREPROGRESSBAR_GET_FILL_MODE, TYPE_TEXTUREPROGRESSBAR, args, result) }
+@Inline
+fun RouteTextureProgressBarSetFillMode(id: I64, args: USize, result: USize) -> Bool { CallNode(id, OP_TEXTUREPROGRESSBAR_SET_FILL_MODE, TYPE_TEXTUREPROGRESSBAR, args, result) }

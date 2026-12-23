@@ -2,7 +2,7 @@
 @file:NoGC
 @file:Unsafe
 import godot
-import std.ffi
+import core.ffi
 
 unsafe var live: I64 = 0
 

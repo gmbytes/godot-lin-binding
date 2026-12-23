@@ -1,11 +1,13 @@
-//! Standalone native host. An embedding host can supply this file's four hooks
+//! Standalone native host. An embedding host can supply this file's hooks
 //! in its staging directory, without patching native.lin or signals.lin.
 @file:When(BuildTarget.ARCH != .Wasm32)
 @file:NoGC
 @file:Unsafe
-import std.ffi
+import core.ffi
 
 fun InitHostParent(name: *USize) { NewName(name,ffi.CStr("Node")) }
 fun InstallLifecycle(info: *ClassInfo) {}
 fun RemoveLifecycle() {}
 fun BindExtraName(signal: Signal, name: *TextArg) -> Bool { false }
+// Standalone bindings never register extra signal kinds.
+fun ForwardSignalArgument(receiver: I64, command: I32, value: USize, kind: I32) {}

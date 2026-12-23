@@ -32,8 +32,8 @@ fun MathBindings() -> String {
 
 // The hosted binding can borrow a PackedVector2Array slot for the duration of
 // this call. Keep the ordinary ClassDB method as the single ABI implementation.
-fun LinePoints(cls: ^json.JsonValue) -> String {
-    let m = MethodInfoFor("Line2D",Named(cls.Get("methods"),"set_points"),0)
+fun LinePoints(cls: json.JsonValue) -> String {
+    let m = MethodInfoFor("Line2D",Named(cls.Get("methods") ?? .Null,"set_points"),0)
     Require(Signature(m) == "PackedVector2Array->void" && !m.staticCall,"Unexpected Line2D.set_points")
     "def Line2D {\n" +
         "    pub fun SetPoints(self, points: Slice[Vector2]) -> Bool {\n" +
@@ -77,10 +77,11 @@ fun TypedResult(result: String) -> String {
     guard + "    let value = " + expr + "\n    ReleaseTo(mark)\n    " + convert + "\n"
 }
 
-// The signal ABI carries one boolean or Node ID. Never silently discard arguments.
-fun CanConnect(signal: ^json.JsonValue) -> Bool {
-    let args = Rows(signal.Get("arguments"))
-    args.Len() == 0 || (args.Len() == 1 && Has(["bool","Node"],Field(args[0],"type")))
+// Bool and Node pass by value. Extended host signals can also carry one
+// scoped Variant handle during dispatch. Never silently discard arguments.
+fun CanConnect(signal: json.JsonValue) -> Bool {
+    let args = signal.GetArr("arguments") ?? []
+    args.Len() == 0 || (args.Len() == 1 && Has(["bool","Node","int","float","String","StringName"],Field(args[0],"type")))
 }
 
 struct ApiModel {
@@ -91,12 +92,12 @@ struct ApiModel {
     slots: Map[String,I64]
 }
 
-fun ApiModelFor(api: ^json.JsonValue) -> ApiModel {
+fun ApiModelFor(api: json.JsonValue) -> ApiModel {
     let model = ApiModel{classes:Set.New(); refs:Set.New(); tags:Map.New(); sceneMethods:Map.New(); slots:Map.New()}
-    for cls in Rows(api.Get("classes")) {
+    for cls in api.GetArr("classes") ?? [] {
         let name = Field(cls,"name")
         model.classes.Add(name)
-        if cls.Get("is_refcounted").Stringify() == "true" { model.refs.Add(name) }
+        if cls.GetBool("is_refcounted") == .Some(true) { model.refs.Add(name) }
     }
     // A scene method already has a validated MethodBind. Never resolve it twice.
     for target in Model(api) {
@@ -238,24 +239,24 @@ fun ApiMethod(model: ApiModel, m: Method, singleton: Bool, web: Bool) -> String 
     let typed = DirectMethod(model,m)
     let route = if !typed { "Variant" } else if web { "typed" } else { "ptrcall" }
     var out = "    /// " + m.owner + "." + m.name + "  " + m.hash.ToString() + " " + route + "\n"
-    out += "    pub fun " + Pascal(m.name) + "(" + String.Join(params,", ") + ") -> " + returns + " {\n"
+    out += "    pub fun " + Pascal(m.name) + "(" + String.Join(params.AsSlice(),", ") + ") -> " + returns + " {\n"
     let body = if typed { TypedBody(model,m,singleton,fail,web) } else { VariantBody(m,singleton,TagId(model,m.owner),fail) }
     out + body + "    }\n"
 }
 
 // Factories and singleton checks are ordinary fixed-signature calls too.
 // Keep their MethodBinds shared when ClassDB or Engine is explicitly selected.
-fun ApiUtilities(model: ApiModel, api: ^json.JsonValue, web: Bool) -> String {
-    let db = Named(api.Get("classes"),"ClassDB")
-    let engine = Named(api.Get("classes"),"Engine")
-    let create = MethodInfoFor("ClassDB",Named(db.Get("methods"),"instantiate"),0)
-    let has = MethodInfoFor("Engine",Named(engine.Get("methods"),"has_singleton"),0)
+fun ApiUtilities(model: ApiModel, api: json.JsonValue, web: Bool) -> String {
+    let db = Named(api.Get("classes") ?? .Null,"ClassDB")
+    let engine = Named(api.Get("classes") ?? .Null,"Engine")
+    let create = MethodInfoFor("ClassDB",Named(db.Get("methods") ?? .Null,"instantiate"),0)
+    let has = MethodInfoFor("Engine",Named(engine.Get("methods") ?? .Null,"has_singleton"),0)
     Require(Signature(create) == "StringName->Variant" && Signature(has) == "StringName->bool" &&
         !create.staticCall && !has.staticCall, "Unexpected ClassDB or Engine API")
     let make = "fun ApiInstantiate(p_" + create.args[0].name + ": String) -> V {\n" + TypedBody(model,create,true,"V{}",web) + "}\n"
     let check = "fun ApiHasSingleton(p_" + has.args[0].name + ": String) -> ?Bool {\n" + TypedBody(model,has,true,".None",web) + "}\n"
     if !web { return make + check }
-    let exists = MethodInfoFor("ClassDB",Named(db.Get("methods"),"class_exists"),0)
+    let exists = MethodInfoFor("ClassDB",Named(db.Get("methods") ?? .Null,"class_exists"),0)
     Require(Signature(exists) == "StringName->bool" && !exists.staticCall,"Unexpected ClassDB.class_exists")
     make + check + "fun ApiClassExists(p_" + exists.args[0].name + ": String) -> ?Bool {\n" + WebBody(model,exists,true,".None") + "}\n"
 }
@@ -275,9 +276,9 @@ pub fun HostBindings(root: String, request: List[String], all: Bool, web: Bool) 
         let api = Read(root + "/extension_api.json")
         Validate(api,Read(root + "/gdextension_interface.json"))
         let model = ApiModelFor(api)
-        let header = API_HEADER + "@file:Unsafe\n" + (if web { "" } else { "import std.ffi\n" })
+        let header = API_HEADER + "@file:Unsafe\n" + (if web { "" } else { "import core.ffi\n" })
         let global: Set[String] = Set.New()
-        for item in Rows(api.Get("singletons")) { global.Add(Field(item,"type")) }
+        for item in api.GetArr("singletons") ?? [] { global.Add(Field(item,"type")) }
         let found: Set[String] = Set.New()
         var calls = 0
         var connected = 0
@@ -286,7 +287,7 @@ pub fun HostBindings(root: String, request: List[String], all: Bool, web: Bool) 
         var out = StringBuilder.New()
         out.Append(header)
         out.Append(ApiUtilities(model,api,web))
-        for cls in Rows(api.Get("classes")) {
+        for cls in api.GetArr("classes") ?? [] {
             let name = Field(cls,"name")
             if Field(cls,"api_type") == "editor" || (!all && !Has(request,name)) { continue }
             // Keep individual files small for the compiler and editor.
@@ -308,11 +309,11 @@ pub fun HostBindings(root: String, request: List[String], all: Bool, web: Bool) 
             } else {
                 let has = if web { "ApiClassExists(" + tag + ") ?? false" } else { "ApiTag(" + ClassArgs(model,name) + ") != 0" }
                 out.Append("    pub fun Available() -> Bool { " + has + " }\n")
-                if cls.Get("is_instantiable").Stringify() == "true" {
+                if cls.GetBool("is_instantiable") == .Some(true) {
                     out.Append("    pub fun New() -> V { if !" + ty + ".Available() { return V{} }; ApiInstantiate(" + tag + ") }\n")
                 }
             }
-            for method in Rows(cls.Get("methods")) {
+            for method in cls.GetArr("methods") ?? [] {
                 if !FixedSignature(method) {
                     skipped += 1
                     continue
@@ -322,7 +323,7 @@ pub fun HostBindings(root: String, request: List[String], all: Bool, web: Bool) 
                 out.Append(ApiMethod(model,m,singleton,web))
                 calls += 1
             }
-            for signal in Rows(cls.Get("signals")) {
+            for signal in cls.GetArr("signals") ?? [] {
                 if !CanConnect(signal) { continue }
                 let key = Field(signal,"name")
                 let id = (1000 + connected).ToString()
@@ -339,9 +340,9 @@ pub fun HostBindings(root: String, request: List[String], all: Bool, web: Bool) 
             }
             out.Append("}\n")
             if name == "Line2D" { out.Append(LinePoints(cls)) }
-            for group in Rows(cls.Get("enums")) {
-                for value in Rows(group.Get("values")) {
-                    out.Append("pub const API_" + name.ToUpper() + "_" + Field(value,"name") + " = " + Number(value,"value").ToString() + "\n")
+            for group in cls.GetArr("enums") ?? [] {
+                for value in group.GetArr("values") ?? [] {
+                    out.Append("pub const API_" + name.ToAsciiUpper() + "_" + Field(value,"name") + " = " + Number(value,"value").ToString() + "\n")
                     constants += 1
                 }
             }

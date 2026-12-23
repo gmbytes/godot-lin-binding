@@ -2,7 +2,7 @@
 @file:NoGC
 @file:Unsafe
 import godot
-import std.ffi
+import core.ffi
 
 unsafe var stage3d = godot.Node{}
 unsafe var entered3d: I64 = 0

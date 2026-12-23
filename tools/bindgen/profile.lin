@@ -49,6 +49,25 @@ fun Profile() -> List[Selection] {
         Selection{ owner: "ResourceLoader"; methods: "load exists" }
     ]
     for spec in SpatialProfile() { result.Push(spec) }
+    // Keep existing scene IDs stable. These classes share the same native and Web
+    // property routes as their ancestors. Parameterized signals use host API routes.
+    for spec in [
+        Selection{ owner:"ScrollContainer"; methods:"get_v_scroll set_v_scroll get_h_scroll set_h_scroll" },
+        Selection{ owner:"Panel" }, Selection{ owner:"PanelContainer" },
+        Selection{ owner:"Container" }, Selection{ owner:"MarginContainer" },
+        Selection{ owner:"CenterContainer" }, Selection{ owner:"HBoxContainer" },
+        Selection{ owner:"VBoxContainer" }, Selection{ owner:"FlowContainer" },
+        Selection{ owner:"HFlowContainer" }, Selection{ owner:"VFlowContainer" },
+        Selection{ owner:"AspectRatioContainer" },
+        Selection{ owner:"RichTextLabel"; properties:"text bbcode_enabled"; methods:"append_text clear" },
+        Selection{ owner:"LineEdit"; properties:"text placeholder_text editable max_length"; methods:"clear" },
+        Selection{ owner:"TextEdit"; properties:"text editable"; methods:"clear" },
+        Selection{ owner:"CheckBox" }, Selection{ owner:"CheckButton" },
+        Selection{ owner:"TextureButton"; properties:"ignore_texture_size stretch_mode" },
+        Selection{ owner:"OptionButton"; methods:"select get_selected get_selected_id get_item_count add_item clear" },
+        Selection{ owner:"HSlider" }, Selection{ owner:"VSlider" },
+        Selection{ owner:"TextureProgressBar"; properties:"fill_mode" }
+    ] { result.Push(spec) }
     result
 }
 

@@ -2,7 +2,7 @@
 @file:When(BuildTarget.ARCH != .Wasm32)
 @file:NoGC
 @file:Unsafe
-import std.ffi
+import core.ffi
 
 fun CacheType(kind: I32, name: *ffi.CChar) {
     let tag = F_classdb_get_class_tag()

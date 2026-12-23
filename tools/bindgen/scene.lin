@@ -37,7 +37,7 @@ fun PtrLocal(v: String, p: String, ty: String) -> String {
 
 fun PtrArguments(args: List[String]) -> String {
     if args.Len() == 0 { return "" }
-    "        var args: Array[USize," + args.Len().ToString() + "] = [" + String.Join(args,", ") + "]\n"
+    "        var args: Array[USize," + args.Len().ToString() + "] = [" + String.Join(args.AsSlice(),", ") + "]\n"
 }
 
 fun PtrResult(ty: String) -> String {
@@ -146,14 +146,14 @@ fun Wrapper(m: Method, owner: String, full: Bool) -> String {
     let suffix = if full { "Ex" } else { "" }
     let method = Name(m) + suffix + if raw { "Utf8" } else { "" }
     let access = if raw { "pub unsafe fun " } else { "pub fun " }
-    let signature = "    " + access + method + "(" + String.Join(params,", ") + ") -> " + Result(m)
+    let signature = "    " + access + method + "(" + String.Join(params.AsSlice(),", ") + ") -> " + Result(m)
     let target = if owner == "Input" { "Input." } else { "self." }
     if owner != m.owner {
-        return "    @Inline\n" + signature + " { self.As" + m.owner + "()." + method + "(" + String.Join(forward,", ") + ") }\n"
+        return "    @Inline\n" + signature + " { self.As" + m.owner + "()." + method + "(" + String.Join(forward.AsSlice(),", ") + ") }\n"
     }
     if !full && hasDefaults {
         let other = Name(m) + "Ex" + if raw { "Utf8" } else { "" }
-        return "    @Inline\n" + signature + " { " + target + other + "(" + String.Join(args,", ") + ") }\n"
+        return "    @Inline\n" + signature + " { " + target + other + "(" + String.Join(args.AsSlice(),", ") + ") }\n"
     }
     signature + " {\n" + Body(m,owner) + "    }\n"
 }

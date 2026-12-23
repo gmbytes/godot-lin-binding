@@ -26,30 +26,25 @@ fun Require(ok: Bool, detail: String) {
     }
 }
 
-fun Text(value: ^json.JsonValue) -> String {
-    match *value {
-        .Str(s) => s
-        _ => ""
+fun Text(value: json.JsonValue) -> String { value.AsStr() ?? "" }
+
+fun Field(obj: json.JsonValue, key: String) -> String { obj.GetStr(key) ?? "" }
+
+fun Number(obj: json.JsonValue, key: String) -> I64 { obj.GetInt(key) ?? -1 }
+
+fun Rows(value: json.JsonValue) -> List[json.JsonValue] { value.AsArr() ?? [] }
+
+fun ParseJson(raw: String, source: String) -> json.JsonValue {
+    match json.Parse(raw) {
+        .Ok(value) => value
+        .Err(err) => {
+            Println("Godot.Lin: " + source + ": " + err.ToString())
+            os.Exit(1)
+        }
     }
 }
 
-fun Field(obj: ^json.JsonValue, key: String) -> String { Text(obj.Get(key)) }
-
-fun Number(obj: ^json.JsonValue, key: String) -> I64 {
-    match *obj.Get(key) {
-        .Int(n) => n
-        _ => -1
-    }
-}
-
-fun Rows(value: ^json.JsonValue) -> List[^json.JsonValue] {
-    match *value {
-        .Arr(items) => items
-        _ => []
-    }
-}
-
-fun Named(rows: ^json.JsonValue, name: String) -> ^json.JsonValue {
+fun Named(rows: json.JsonValue, name: String) -> json.JsonValue {
     for row in Rows(rows) {
         if Field(row,"name") == name { return row }
     }
@@ -57,55 +52,55 @@ fun Named(rows: ^json.JsonValue, name: String) -> ^json.JsonValue {
     rows
 }
 
-fun Read(path: String) -> ^json.JsonValue {
-    json.JsonValue.Parse(RequireIo(fs.ReadText(path)))
+fun Read(path: String) -> json.JsonValue {
+    ParseJson(RequireIo(fs.ReadText(path)),path)
 }
 
-fun Validate(api: ^json.JsonValue, c: ^json.JsonValue) {
-    let h = api.Get("header")
+fun Validate(api: json.JsonValue, c: json.JsonValue) {
+    let h = api.Get("header") ?? .Null
     Require(Number(h,"version_major") == 4 && Number(h,"version_minor") == 8 && Field(h,"precision") == "single", "Expected Godot 4.8 Standard, single precision")
     Require(Number(c,"format_version") == 1, "Unsupported GDExtension interface format")
-    let godot = Named(api.Get("global_enums"),"Variant.Type").Get("values")
-    let abi = Named(c.Get("types"),"GDExtensionVariantType").Get("values")
+    let godot = Named(api.Get("global_enums") ?? .Null,"Variant.Type").Get("values") ?? .Null
+    let abi = Named(c.Get("types") ?? .Null,"GDExtensionVariantType").Get("values") ?? .Null
     let kinds = ["BOOL","INT","STRING","STRING_NAME","NODE_PATH","OBJECT","CALLABLE","PACKED_BYTE_ARRAY","PACKED_INT32_ARRAY"]
     let codes = [1,2,4,21,22,24,25,29,30]
     for i in 0..kinds.Len() {
         let k = "TYPE_" + kinds[i]
         Require(Number(Named(godot,k),"value") == codes[i] && Number(Named(abi,"GDEXTENSION_VARIANT_" + k),"value") == codes[i], "Unexpected Variant tag: " + k)
     }
-    let constants = Named(api.Get("classes"),"Object").Get("constants")
+    let constants = Named(api.Get("classes") ?? .Null,"Object").Get("constants") ?? .Null
     Require(Number(Named(constants,"NOTIFICATION_POSTINITIALIZE"),"value") == 0, "Unexpected post-initialize notification")
-    for cfg in Rows(api.Get("builtin_class_sizes")) {
+    for cfg in api.GetArr("builtin_class_sizes") ?? [] {
         if Field(cfg, "build_configuration") != "float_64" { continue }
         for name in ["String","StringName","NodePath","Vector2"] {
-            Require(Number(Named(cfg.Get("sizes"), name), "size") == 8, "Unexpected layout: " + name)
+            Require(Number(Named(cfg.Get("sizes") ?? .Null, name), "size") == 8, "Unexpected layout: " + name)
         }
         for name in ["PackedInt32Array","PackedByteArray","Callable"] {
-            Require(Number(Named(cfg.Get("sizes"), name),"size") == 16, "Unexpected layout: " + name)
+            Require(Number(Named(cfg.Get("sizes") ?? .Null, name),"size") == 16, "Unexpected layout: " + name)
         }
-        Require(Number(Named(cfg.Get("sizes"), "Variant"),"size") == 24, "Unexpected Variant layout")
+        Require(Number(Named(cfg.Get("sizes") ?? .Null, "Variant"),"size") == 24, "Unexpected Variant layout")
         // ApiReturn uses two 64-bit words for non-math built-ins.
-        let layouts = Rows(cfg.Get("sizes"))
+        let layouts = cfg.GetArr("sizes") ?? []
         Require(layouts.Len() == 40, "Unexpected Variant type table")
         for i in 0..39 {
             let name = Field(layouts[i],"name")
             Require(BuiltinKind(name) == i, "Unexpected built-in type order: " + name)
             if i < 21 || i == 24 { continue }
             let size = Number(layouts[i],"size")
-            let cls = Named(api.Get("builtin_classes"),name)
-            let drop = cls.Get("has_destructor").Stringify() == "true"
+            let cls = Named(api.Get("builtin_classes") ?? .Null,name)
+            let drop = cls.GetBool("has_destructor") == .Some(true)
             Require(size > 0 && size <= 16 && drop == (i != 23), "Unexpected ptrcall layout: " + name)
-            let ctor = Rows(cls.Get("constructors"))
-            Require(ctor.Len() != 0 && Number(ctor[0],"index") == 0 && Rows(ctor[0].Get("arguments")).Len() == 0,
+            let ctor = cls.GetArr("constructors") ?? []
+            Require(ctor.Len() != 0 && Number(ctor[0],"index") == 0 && (ctor[0].GetArr("arguments") ?? []).Len() == 0,
                 "Missing default constructor: " + name)
         }
         for name in ["Callable", "NodePath", "StringName"] {
-            let defs = Rows(Named(api.Get("builtin_classes"),name).Get("constructors"))
+            let defs = Rows(Named(api.Get("builtin_classes") ?? .Null,name).Get("constructors") ?? .Null)
             Require(defs.Len() >= 3 && Number(defs[2],"index") == 2, "Unexpected constructor: " + name)
             let params: List[String] = []
-            for arg in Rows(defs[2].Get("arguments")) { params.Push(Field(arg,"type")) }
+            for arg in defs[2].GetArr("arguments") ?? [] { params.Push(Field(arg,"type")) }
             let signature = if name == "Callable" { "Object,StringName" } else { "String" }
-            Require(String.Join(params,",") == signature, "Unexpected constructor signature: " + name)
+            Require(String.Join(params.AsSlice(),",") == signature, "Unexpected constructor signature: " + name)
         }
         return
     }
@@ -125,7 +120,7 @@ pub fun Main() -> I64 {
     let math = Values(api)
     let schema = WebSchema(model)
     // 传输格式或类型表不匹配时，首条命令前拒绝运行。完整包仍由宿主验证摘要。
-    let revision = "0x" + hash.Sha256Hex("lin-scene-v2\n" + schema + math).Slice(0,7)
+    let revision = "0x" + hash.Sha256Hex(("lin-scene-v2\n" + schema + math).Bytes()).Slice(0,7)
     let outputs = [Layout(c), Interface(c), math, Codes(model) + "\nconst REVISION: I32 = " + revision + "\n",
         Tables(api,model), Routes(model), Scene(model), schema + "  \"revision\": \"" + revision + "\"\n}\n"]
     for i in 0..names.Len() {
