@@ -1,6 +1,6 @@
 # godot-lin-binding
 
-`0.2.0-preview` 用 Lin 0.20.2 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
+`0.2.0-preview` 用 Lin 0.21.3 调用 Godot 4.8 Standard 单精度 API。包名是 `godot`。原生平台通过 GDExtension C API 调用引擎，Web 和微信小游戏使用同一套 Lin 接口和 WASM 宿主。不需要修改 Godot 源码。
 
 原生资源表用固定的空闲栈管理 128 个引用槽。每个槽独立递增代次，释放时先让旧句柄失效，等 Godot 引用释放后再回收槽位。容量测试覆盖满载拒绝、逐槽复用和重复释放。
 
@@ -107,7 +107,7 @@ fun Sync(actor: Actor, button: godot.Button, x: I32, y: I32, frame: I64, health:
 
 ## 生成与验证
 
-安装 just 和 Lin 0.20.2。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。Just 直接调用 Lin 和 Godot。自动化测试使用 Node.js 24 内置模块，`just smoke` 在 `bin/` 内新建临时工程，核对运行日志后清理。
+安装 just 和 Lin 0.21.3。可用环境变量 `LIN`、`GODOT` 指定可执行文件的绝对路径，默认从 PATH 查找。Windows 使用 Godot 控制台版。Just 直接调用 Lin 和 Godot。自动化测试使用 Node.js 24 内置模块，`just smoke` 在 `bin/` 内新建临时工程，核对运行日志后清理。
 
 | 命令 | 用途 |
 |---|---|

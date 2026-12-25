@@ -1,5 +1,5 @@
 [package]
-lin = "=0.20.2"
+lin = "=0.21.3"
 name = "godot_bindgen"
 version = "0.1.0"
 entry = "."
